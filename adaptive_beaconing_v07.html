@@ -1,230 +1,341 @@
-<!doctype html>
+
+<!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#123c32">
-<title>Adaptive Beaconing – Test 0.6</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101916">
+<title>Adaptive Beaconing - Test 0.7</title>
 <style>
-:root{color-scheme:dark;--bg:#101916;--panel:#1b2823;--line:#34483f;--fg:#edf5ef;--muted:#b8c9bf;--accent:#8bd3a7;--warn:#f0c879}
-*{box-sizing:border-box}body{margin:0;padding:18px;background:var(--bg);color:var(--fg);font:16px/1.65 system-ui,-apple-system,"Segoe UI",sans-serif}
-main{max-width:760px;margin:auto}h1{font-size:1.55rem;margin:.25rem 0}h2{font-size:1.12rem;margin:.2rem 0 .65rem}
-p{margin:.35rem 0}.tag{color:var(--accent);font-size:.82rem;font-weight:700;letter-spacing:.04em}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin:13px 0}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.metric{background:#111e19;border-radius:10px;padding:9px}
-.k{display:block;color:var(--muted);font-size:.86rem}.v{font-weight:700;overflow-wrap:anywhere}
-button{border:0;border-radius:10px;padding:12px 16px;font-size:1rem;font-weight:700;margin:5px 4px 5px 0}
-#start{background:var(--accent);color:#102019}#stop,#copy{background:#34483f;color:var(--fg)}
-button:disabled{opacity:.45}
-small,.muted{color:var(--muted)}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#111e19;padding:12px;border-radius:10px;font-size:.88rem}
-.status{color:var(--warn);font-weight:700}.good{color:var(--accent)}
-@media(max-width:430px){.grid{grid-template-columns:1fr 1fr}body{padding:12px}}
+:root {
+  color-scheme: dark;
+  --bg:#101916;
+  --panel:#1b2924;
+  --accent:#55d6a0;
+  --muted:#aab9b1;
+  --danger:#ff7777;
+}
+* {box-sizing:border-box}
+body {
+  margin:0;
+  padding:18px;
+  background:var(--bg);
+  color:#fff;
+  font-family:Arial,sans-serif;
+  line-height:1.7;
+}
+main {max-width:650px;margin:auto}
+h1 {font-size:25px;color:var(--accent)}
+.subtitle {color:var(--muted)}
+.card {
+  background:var(--panel);
+  border:1px solid #34483e;
+  border-radius:14px;
+  padding:16px;
+  margin:14px 0;
+}
+.grid {
+  display:grid;
+  grid-template-columns:repeat(2,1fr);
+  gap:10px;
+}
+.value {
+  font-size:23px;
+  font-weight:bold;
+  color:var(--accent);
+  direction:ltr;
+  text-align:center;
+}
+.label {color:var(--muted);font-size:13px}
+button {
+  border:0;
+  border-radius:10px;
+  padding:13px;
+  font-size:16px;
+  font-weight:bold;
+  cursor:pointer;
+}
+#start {background:var(--accent);color:#102019;width:100%}
+#stop {background:#744747;color:white;width:100%}
+#reset {background:#34483e;color:white;width:100%}
+button:disabled {opacity:.4}
+.status {
+  padding:12px;
+  border-radius:9px;
+  background:#26372f;
+  margin-top:10px;
+}
+.good {color:var(--accent)}
+.bad {color:var(--danger)}
+.small {font-size:13px;color:var(--muted)}
 </style>
 </head>
-<body><main>
-<div class="tag">MOBILE TEST BUILD · VERSION 0.6</div>
+<body>
+<main>
 <h1>Adaptive Beaconing</h1>
-<p>فحص تشخيصي محلي لواجهات الحركة والتسارع والدوران والمغناطيسية التي قد يتيحها الهاتف للمتصفح.</p>
-<p class="muted">لا يستخدم البلوتوث، ولا يرسل بيانات إلى أي خادم، ولا يحفظ التقرير خارج هذه الصفحة.</p>
+<div class="subtitle">MOBILE TEST BUILD · VERSION 0.7</div>
 
-<section class="card">
-<h2>١. حالة البيئة</h2>
-<div class="grid">
-<div class="metric"><span class="k">HTTPS</span><span class="v" id="https">—</span></div>
-<div class="metric"><span class="k">المتصفح</span><span class="v" id="browser">—</span></div>
-<div class="metric"><span class="k">DeviceMotionEvent</span><span class="v" id="motionApi">—</span></div>
-<div class="metric"><span class="k">DeviceOrientationEvent</span><span class="v" id="orientationApi">—</span></div>
-<div class="metric"><span class="k">Generic Sensor API</span><span class="v" id="sensorApi">—</span></div>
-<div class="metric"><span class="k">سياسة المستشعرات</span><span class="v" id="policy">—</span></div>
+<div class="card">
+<h3>١. حالة البيئة</h3>
+<div id="environment"></div>
+<div id="permission" class="status">في انتظار بدء الفحص</div>
 </div>
-</section>
 
-<section class="card">
-<h2>٢. قراءة أحداث المتصفح</h2>
+<div class="card">
+<h3>٢. مستشعرات الحركة</h3>
 <div class="grid">
-<div class="metric"><span class="k">أحداث الحركة</span><span class="v" id="motionCount">0</span></div>
-<div class="metric"><span class="k">أحداث الاتجاه</span><span class="v" id="orientationCount">0</span></div>
-<div class="metric"><span class="k">أحداث حركة بقيم تسارع</span><span class="v" id="motionValues">0</span></div>
-<div class="metric"><span class="k">أحداث اتجاه بقيم رقمية</span><span class="v" id="orientationValues">0</span></div>
+  <div>
+    <div class="label">Motion Events</div>
+    <div class="value" id="motionCount">0</div>
+  </div>
+  <div>
+    <div class="label">Orientation Events</div>
+    <div class="value" id="orientationCount">0</div>
+  </div>
+  <div>
+    <div class="label">Acceleration X</div>
+    <div class="value" id="x">--</div>
+  </div>
+  <div>
+    <div class="label">Acceleration Y</div>
+    <div class="value" id="y">--</div>
+  </div>
+  <div>
+    <div class="label">Acceleration Z</div>
+    <div class="value" id="z">--</div>
+  </div>
+  <div>
+    <div class="label">Rotation Rate</div>
+    <div class="value" id="rotation">--</div>
+  </div>
 </div>
-<p class="muted">آخر قيم التسارع (m/s²)</p>
-<div class="grid">
-<div class="metric"><span class="k">X</span><span class="v" id="mx">—</span></div>
-<div class="metric"><span class="k">Y</span><span class="v" id="my">—</span></div>
-<div class="metric"><span class="k">Z</span><span class="v" id="mz">—</span></div>
-<div class="metric"><span class="k">المصدر</span><span class="v" id="mSource">—</span></div>
 </div>
-<p class="muted">آخر قيم الاتجاه (درجة)</p>
-<div class="grid">
-<div class="metric"><span class="k">Alpha</span><span class="v" id="alpha">—</span></div>
-<div class="metric"><span class="k">Beta</span><span class="v" id="beta">—</span></div>
-<div class="metric"><span class="k">Gamma</span><span class="v" id="gamma">—</span></div>
-<div class="metric"><span class="k">Absolute</span><span class="v" id="absolute">—</span></div>
-</div>
-</section>
 
-<section class="card">
-<h2>٣. فحص واجهات المستشعرات المباشرة</h2>
-<p class="muted">سيحاول الفحص تشغيل الواجهات التي يدعمها المتصفح. قد تكون بعض الواجهات غير مدعومة أو محجوبة من النظام؛ وهذا لا يعني وحده أن المستشعر معطّل.</p>
-<div class="grid">
-<div class="metric"><span class="k">Accelerometer</span><span class="v" id="accelState">لم يُفحص</span><small id="accelVal">—</small></div>
-<div class="metric"><span class="k">LinearAccelerationSensor</span><span class="v" id="linearState">لم يُفحص</span><small id="linearVal">—</small></div>
-<div class="metric"><span class="k">Gyroscope</span><span class="v" id="gyroState">لم يُفحص</span><small id="gyroVal">—</small></div>
-<div class="metric"><span class="k">Magnetometer</span><span class="v" id="magState">لم يُفحص</span><small id="magVal">—</small></div>
+<div class="card">
+<h3>٣. تنفيذ الاختبار</h3>
+<button id="start">بدء اختبار الحركة</button>
+<br><br>
+<button id="stop" disabled>إيقاف الاختبار</button>
+<br><br>
+<button id="reset">إعادة ضبط النتائج</button>
+<div id="result" class="status">لم يبدأ الاختبار بعد.</div>
 </div>
-</section>
 
-<section class="card">
-<h2>٤. تنفيذ الفحص</h2>
-<p>اضغط بدء الفحص مرة واحدة، ثم حرّك الهاتف برفق في اتجاهات مختلفة لمدة 20 ثانية.</p>
-<button id="start">بدء الفحص</button><button id="stop" disabled>إيقاف الفحص</button>
-<p class="status" id="status">جاهز للفحص.</p>
-</section>
-
-<section class="card">
-<h2>٥. التقرير التشخيصي</h2>
-<pre id="report">لم يبدأ الفحص بعد.</pre>
-<button id="copy" disabled>نسخ التقرير</button>
-</section>
+<div class="card">
+<h3>٤. تشخيص المستشعرات</h3>
+<div id="diagnostic">لم تصل بيانات حتى الآن.</div>
+<p class="small">
+يتم الفحص محلياً على الهاتف. لا يستخدم Bluetooth
+ولا يرسل بيانات إلى أي خادم.
+</p>
+</div>
 </main>
+
 <script>
-(() => {
 "use strict";
+
 const $ = id => document.getElementById(id);
-const sensorDefs = [
- {key:"accel", name:"Accelerometer", ctor:"Accelerometer", value:"accelVal"},
- {key:"linear", name:"LinearAccelerationSensor", ctor:"LinearAccelerationSensor", value:"linearVal"},
- {key:"gyro", name:"Gyroscope", ctor:"Gyroscope", value:"gyroVal"},
- {key:"mag", name:"Magnetometer", ctor:"Magnetometer", value:"magVal"}
-];
-let running=false, startedAt=0, timer=null, motionCount=0, orientationCount=0,
- motionValues=0, orientationValues=0, sensorObjects=[], sensorStats={};
-const fmt = v => Number.isFinite(v) ? v.toFixed(3) : "—";
-const set = (id,v) => $(id).textContent = v;
-function policyInfo(){
- try {
-  const p=document.permissionsPolicy || document.featurePolicy;
-  if(!p || !p.allowsFeature) return "غير متاحة للفحص";
-  return ["accelerometer","gyroscope","magnetometer"].map(x=>x+":"+(p.allowsFeature(x)?"مسموح":"محجوب")).join(" / ");
- } catch(e){return "تعذر الفحص";}
+
+let running = false;
+let motionCount = 0;
+let orientationCount = 0;
+let lastMotion = 0;
+let lastOrientation = 0;
+
+function secureCheck() {
+  return window.isSecureContext ||
+    location.hostname === "localhost";
 }
-function environment(){
- set("https", location.protocol==="https:" ? "نعم" : "لا");
- set("browser", navigator.userAgent);
- set("motionApi", typeof DeviceMotionEvent);
- set("orientationApi", typeof DeviceOrientationEvent);
- set("sensorApi", ("Accelerometer" in window || "Gyroscope" in window || "Magnetometer" in window) ? "متاحة جزئياً" : "غير ظاهرة");
- set("policy", policyInfo());
+
+function environment() {
+  $("environment").innerHTML =
+    "HTTPS: <b class='" +
+    (secureCheck() ? "good" : "bad") + "'>" +
+    (secureCheck() ? "نعم" : "لا") + "</b><br>" +
+    "DeviceMotionEvent: <b>" +
+    typeof DeviceMotionEvent + "</b><br>" +
+    "DeviceOrientationEvent: <b>" +
+    typeof DeviceOrientationEvent + "</b><br>" +
+    "المتصفح: <span class='small'>" +
+    navigator.userAgent + "</span>";
 }
-function motionHandler(e){
- motionCount++; set("motionCount",motionCount);
- let a=e.acceleration, g=e.accelerationIncludingGravity, chosen=null, source="—";
- if(a && [a.x,a.y,a.z].some(Number.isFinite)){chosen=a;source="acceleration";}
- else if(g && [g.x,g.y,g.z].some(Number.isFinite)){chosen=g;source="accelerationIncludingGravity";}
- if(chosen){
-  motionValues++;set("motionValues",motionValues);
-  set("mx",fmt(chosen.x));set("my",fmt(chosen.y));set("mz",fmt(chosen.z));set("mSource",source);
- }
+
+function showStatus(message, good=false) {
+  $("permission").textContent = message;
+  $("permission").className =
+    "status " + (good ? "good" : "bad");
 }
-function orientationHandler(e){
- orientationCount++;set("orientationCount",orientationCount);
- if([e.alpha,e.beta,e.gamma].some(Number.isFinite)){
-  orientationValues++;set("orientationValues",orientationValues);
-  set("alpha",fmt(e.alpha));set("beta",fmt(e.beta));set("gamma",fmt(e.gamma));
-  set("absolute",String(e.absolute));
- }
+
+function formatNumber(value) {
+  return Number.isFinite(value) ? value.toFixed(2) : "--";
 }
-function stopSensors(){
- sensorObjects.forEach(s=>{try{s.stop();}catch(e){}});
- sensorObjects=[];
-}
-function sensorErrorName(e){
- return (e && (e.name || e.message)) ? (e.name || e.message) : "خطأ غير معروف";
-}
-function startGenericSensors(){
- sensorStats={};
- for(const d of sensorDefs){
-  const C=window[d.ctor], stateId=d.key+"State";
-  if(typeof C!=="function"){
-   sensorStats[d.key]="غير مدعوم في هذا المتصفح";
-   set(stateId,"غير مدعوم"); continue;
+
+function motionHandler(event) {
+  if (!running) return;
+
+  motionCount++;
+  lastMotion = Date.now();
+
+  $("motionCount").textContent = motionCount;
+
+  const a = event.accelerationIncludingGravity ||
+            event.acceleration;
+
+  if (a) {
+    $("x").textContent = formatNumber(a.x);
+    $("y").textContent = formatNumber(a.y);
+    $("z").textContent = formatNumber(a.z);
   }
-  try{
-   const opts={frequency:10};
-   const s=new C(opts);
-   sensorObjects.push(s);
-   s.addEventListener("reading",()=>{
-    let vals;
-    if(d.key==="gyro") vals=[s.x,s.y,s.z];
-    else vals=[s.x,s.y,s.z];
-    sensorStats[d.key]="تصل قراءات رقمية";
-    set(stateId,"تعمل وتقرأ");
-    set(d.value, "X "+fmt(vals[0])+" · Y "+fmt(vals[1])+" · Z "+fmt(vals[2]));
-   });
-   s.addEventListener("error",ev=>{
-    const msg=sensorErrorName(ev.error);
-    sensorStats[d.key]="تعذر التشغيل: "+msg;
-    set(stateId,"تعذر التشغيل: "+msg);
-   });
-   s.start();
-   sensorStats[d.key]="بدأ طلب التشغيل؛ بانتظار القراءة";
-   set(stateId,"بدأ التشغيل؛ بانتظار القراءة");
-  }catch(e){
-   sensorStats[d.key]="تعذر الإنشاء/التشغيل: "+sensorErrorName(e);
-   set(stateId,"تعذر: "+sensorErrorName(e));
+
+  const r = event.rotationRate;
+  if (r) {
+    const vals = [r.alpha, r.beta, r.gamma]
+      .filter(Number.isFinite);
+    $("rotation").textContent =
+      vals.length ? vals.map(v => v.toFixed(1)).join(" / ") : "--";
   }
- }
+
+  updateResult();
 }
-function buildReport(){
- const lines=[
-  "Adaptive Beaconing – MOBILE TEST BUILD 0.6",
-  "HTTPS: "+(location.protocol==="https:"?"نعم":"لا"),
-  "عدد أحداث الحركة: "+motionCount,
-  "عدد أحداث الاتجاه: "+orientationCount,
-  "أحداث الحركة ذات قيم التسارع الرقمية: "+motionValues,
-  "أحداث الاتجاه ذات القيم الرقمية: "+orientationValues,
-  "",
-  "نتائج Generic Sensor API:"
- ];
- for(const d of sensorDefs) lines.push(d.name+": "+(sensorStats[d.key]||"لم تُفحص"));
- lines.push("", "سياسة المستشعرات: "+policyInfo());
- if(motionValues===0 && orientationValues===0) lines.push("التفسير: لم تصل قيم رقمية عبر أحداث الحركة/الاتجاه خلال فترة الفحص.");
- else if(motionValues===0) lines.push("التفسير: وصلت قيم اتجاه، لكن لم تصل قيم تسارع رقمية عبر DeviceMotionEvent.");
- else lines.push("التفسير: وصلت قيم تسارع رقمية عبر أحداث الحركة.");
- lines.push("ملاحظة: عدم دعم واجهة برمجية لا يثبت عطل المستشعر الفيزيائي.");
- return lines.join("\n");
+
+function orientationHandler(event) {
+  if (!running) return;
+
+  orientationCount++;
+  lastOrientation = Date.now();
+
+  $("orientationCount").textContent = orientationCount;
+  updateResult();
 }
-function finish(message){
- if(!running)return;
- running=false;clearTimeout(timer);
- window.removeEventListener("devicemotion",motionHandler);
- window.removeEventListener("deviceorientation",orientationHandler);
- stopSensors();
- $("start").disabled=false;$("stop").disabled=true;
- set("status",message);$("report").textContent=buildReport();$("copy").disabled=false;
+
+function updateResult() {
+  if (motionCount > 0) {
+    $("result").innerHTML =
+      "<span class='good'>نجاح: وصلت بيانات الحركة فعلياً.</span>";
+  } else {
+    $("result").textContent =
+      "الاختبار يعمل، في انتظار بيانات المستشعر.";
+  }
+
+  $("diagnostic").innerHTML =
+    "Motion: " + motionCount +
+    "<br>Orientation: " + orientationCount +
+    "<br>آخر حركة: " +
+    (lastMotion ? new Date(lastMotion).toLocaleTimeString() : "لا يوجد") +
+    "<br>آخر اتجاه: " +
+    (lastOrientation ? new Date(lastOrientation).toLocaleTimeString() : "لا يوجد");
 }
-$("start").addEventListener("click",()=>{
- if(running)return;
- running=true;startedAt=Date.now();
- motionCount=orientationCount=motionValues=orientationValues=0;
- ["motionCount","orientationCount","motionValues","orientationValues"].forEach(id=>set(id,"0"));
- ["mx","my","mz","alpha","beta","gamma","absolute","mSource"].forEach(id=>set(id,"—"));
- sensorDefs.forEach(d=>{set(d.key+"State","جارٍ الفحص");set(d.value,"—");});
- sensorStats={};$("report").textContent="الفحص جارٍ...";
- $("start").disabled=true;$("stop").disabled=false;$("copy").disabled=true;
- set("status","الفحص جارٍ؛ حرّك الهاتف برفق لمدة 20 ثانية.");
- window.addEventListener("devicemotion",motionHandler);
- window.addEventListener("deviceorientation",orientationHandler);
- startGenericSensors();
- timer=setTimeout(()=>finish("انتهت مدة الفحص (20 ثانية)."),20000);
-});
-$("stop").addEventListener("click",()=>finish("أُوقف الفحص يدوياً."));
-$("copy").addEventListener("click",async()=>{
- const t=$("report").textContent;
- try{await navigator.clipboard.writeText(t);set("status","تم نسخ التقرير.");}
- catch(e){set("status","تعذر النسخ التلقائي؛ يمكنك تحديد التقرير ونسخه يدوياً.");}
-});
+
+async function startTest() {
+  if (!secureCheck()) {
+    showStatus("يلزم فتح الصفحة عبر HTTPS.", false);
+    return;
+  }
+
+  if (!("DeviceMotionEvent" in window)) {
+    showStatus("المتصفح لا يدعم مستشعر الحركة.", false);
+    return;
+  }
+
+  showStatus("جاري فحص الأذونات...", false);
+
+  try {
+    if (typeof DeviceMotionEvent.requestPermission === "function") {
+      const permission =
+        await DeviceMotionEvent.requestPermission();
+
+      if (permission !== "granted") {
+        showStatus("لم يتم منح إذن مستشعر الحركة. أعد المحاولة.", false);
+        return;
+      }
+    }
+
+    if (typeof DeviceOrientationEvent?.requestPermission === "function") {
+      const permission =
+        await DeviceOrientationEvent.requestPermission();
+
+      if (permission !== "granted") {
+        showStatus("إذن الاتجاه غير متاح؛ سنواصل فحص الحركة.", false);
+      }
+    }
+
+    motionCount = 0;
+    orientationCount = 0;
+    lastMotion = 0;
+    lastOrientation = 0;
+
+    $("motionCount").textContent = "0";
+    $("orientationCount").textContent = "0";
+    $("x").textContent = "--";
+    $("y").textContent = "--";
+    $("z").textContent = "--";
+    $("rotation").textContent = "--";
+
+    running = true;
+
+    window.addEventListener("devicemotion", motionHandler);
+    window.addEventListener("deviceorientation", orientationHandler);
+
+    $("start").disabled = true;
+    $("stop").disabled = false;
+
+    showStatus("تم تفعيل الاستماع إلى مستشعرات الهاتف.", true);
+
+    $("result").textContent =
+      "حرّك الهاتف برفق لمراقبة وصول البيانات.";
+
+  } catch (error) {
+    running = false;
+    showStatus("تعذر تفعيل المستشعر: " + error.message, false);
+  }
+}
+
+function stopTest() {
+  running = false;
+
+  window.removeEventListener("devicemotion", motionHandler);
+  window.removeEventListener("deviceorientation", orientationHandler);
+
+  $("start").disabled = false;
+  $("stop").disabled = true;
+
+  if (motionCount > 0) {
+    $("result").innerHTML =
+      "<span class='good'>نجح الاختبار: " +
+      motionCount + " حدث حركة.</span>";
+    showStatus("انتهى الاختبار بنجاح.", true);
+  } else {
+    $("result").innerHTML =
+      "<span class='bad'>لم تصل بيانات حركة.</span>";
+    showStatus("انتهى الاختبار دون بيانات حركة.", false);
+  }
+}
+
+function resetTest() {
+  if (running) stopTest();
+
+  motionCount = 0;
+  orientationCount = 0;
+  lastMotion = 0;
+  lastOrientation = 0;
+
+  $("motionCount").textContent = "0";
+  $("orientationCount").textContent = "0";
+  $("x").textContent = "--";
+  $("y").textContent = "--";
+  $("z").textContent = "--";
+  $("rotation").textContent = "--";
+
+  $("result").textContent = "تمت إعادة ضبط الاختبار.";
+  $("diagnostic").textContent = "لم تصل بيانات حتى الآن.";
+  showStatus("جاهز لاختبار جديد.", true);
+}
+
+$("start").addEventListener("click", startTest);
+$("stop").addEventListener("click", stopTest);
+$("reset").addEventListener("click", resetTest);
+
 environment();
-})();
 </script>
-</body></html>
+</body>
+</html>
