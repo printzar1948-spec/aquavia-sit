@@ -1,1 +1,375 @@
 
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101916">
+<title>Adaptive Beaconing - Test 0.8</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg:#101916;
+  --panel:#1b2924;
+  --accent:#55d6a0;
+  --muted:#aab9b1;
+  --danger:#ff7777;
+}
+* {box-sizing:border-box}
+body {
+  margin:0;
+  padding:18px;
+  background:var(--bg);
+  color:#fff;
+  font-family:Arial,sans-serif;
+  line-height:1.7;
+}
+main {max-width:650px;margin:auto}
+h1 {font-size:25px;color:var(--accent)}
+.subtitle {color:var(--muted)}
+.card {
+  background:var(--panel);
+  border:1px solid #34483e;
+  border-radius:14px;
+  padding:16px;
+  margin:14px 0;
+}
+.grid {
+  display:grid;
+  grid-template-columns:repeat(2,1fr);
+  gap:10px;
+}
+.value {
+  font-size:23px;
+  font-weight:bold;
+  color:var(--accent);
+  direction:ltr;
+  text-align:center;
+  overflow-wrap:anywhere;
+}
+.label {color:var(--muted);font-size:13px}
+button {
+  border:0;
+  border-radius:10px;
+  padding:13px;
+  font-size:16px;
+  font-weight:bold;
+  cursor:pointer;
+}
+#start {background:var(--accent);color:#102019;width:100%}
+#stop {background:#744747;color:white;width:100%}
+#reset {background:#34483e;color:white;width:100%}
+button:disabled {opacity:.4}
+.status {
+  padding:12px;
+  border-radius:9px;
+  background:#26372f;
+  margin-top:10px;
+}
+.good {color:var(--accent)}
+.bad {color:var(--danger)}
+.small {font-size:13px;color:var(--muted)}
+</style>
+</head>
+<body>
+<main>
+<h1>Adaptive Beaconing</h1>
+<div class="subtitle">MOBILE TEST BUILD · VERSION 0.8</div>
+
+<div class="card">
+<h3>١. حالة البيئة</h3>
+<div id="environment"></div>
+<div id="permission" class="status">في انتظار بدء الفحص</div>
+</div>
+
+<div class="card">
+<h3>٢. مستشعرات الحركة</h3>
+<div class="grid">
+<div>
+<div class="label">Motion Events</div>
+<div class="value" id="motionCount">0</div>
+</div>
+<div>
+<div class="label">Orientation Events</div>
+<div class="value" id="orientationCount">0</div>
+</div>
+<div>
+<div class="label">Acceleration X</div>
+<div class="value" id="x">--</div>
+</div>
+<div>
+<div class="label">Acceleration Y</div>
+<div class="value" id="y">--</div>
+</div>
+<div>
+<div class="label">Acceleration Z</div>
+<div class="value" id="z">--</div>
+</div>
+<div>
+<div class="label">Rotation Rate</div>
+<div class="value" id="rotation">--</div>
+</div>
+</div>
+</div>
+
+<div class="card">
+<h3>٣. تنفيذ الاختبار</h3>
+<button id="start">بدء اختبار الحركة</button>
+<br><br>
+<button id="stop" disabled>إيقاف الاختبار</button>
+<br><br>
+<button id="reset">إعادة ضبط النتائج</button>
+<div id="result" class="status">لم يبدأ الاختبار بعد.</div>
+</div>
+
+<div class="card">
+<h3>٤. تشخيص المستشعرات</h3>
+<div id="diagnostic">لم تصل بيانات حتى الآن.</div>
+<p class="small">
+الفحص محلي على الهاتف. لا يستخدم Bluetooth
+ولا يرسل بيانات إلى أي خادم.
+</p>
+</div>
+</main>
+
+<script>
+"use strict";
+
+const $ = id => document.getElementById(id);
+
+let running = false;
+let motionCount = 0;
+let orientationCount = 0;
+let lastMotion = 0;
+let lastOrientation = 0;
+let diagnosticTimer = null;
+
+function secureCheck() {
+  return window.isSecureContext ||
+    location.hostname === "localhost";
+}
+
+function environment() {
+  $("environment").innerHTML =
+    "HTTPS: <b class='" +
+    (secureCheck() ? "good" : "bad") + "'>" +
+    (secureCheck() ? "نعم" : "لا") + "</b><br>" +
+    "DeviceMotionEvent: <b>" +
+    typeof window.DeviceMotionEvent + "</b><br>" +
+    "DeviceOrientationEvent: <b>" +
+    typeof window.DeviceOrientationEvent + "</b><br>" +
+    "المتصفح: <span class='small'>" +
+    navigator.userAgent + "</span>";
+}
+
+function showStatus(message, good=false) {
+  $("permission").textContent = message;
+  $("permission").className =
+    "status " + (good ? "good" : "bad");
+}
+
+function formatNumber(value) {
+  return Number.isFinite(value) ? value.toFixed(2) : "--";
+}
+
+function motionHandler(event) {
+  if (!running) return;
+
+  motionCount++;
+  lastMotion = Date.now();
+
+  $("motionCount").textContent = motionCount;
+
+  const a = event.accelerationIncludingGravity ||
+            event.acceleration;
+
+  if (a) {
+    $("x").textContent = formatNumber(a.x);
+    $("y").textContent = formatNumber(a.y);
+    $("z").textContent = formatNumber(a.z);
+  }
+
+  const r = event.rotationRate;
+
+  if (r) {
+    const vals = [r.alpha, r.beta, r.gamma]
+      .filter(Number.isFinite);
+
+    $("rotation").textContent =
+      vals.length ? vals.map(v => v.toFixed(1)).join(" / ") : "--";
+  }
+
+  updateResult();
+}
+
+function orientationHandler(event) {
+  if (!running) return;
+
+  orientationCount++;
+  lastOrientation = Date.now();
+
+  $("orientationCount").textContent = orientationCount;
+  updateResult();
+}
+
+function updateResult() {
+  $("result").textContent = motionCount > 0
+    ? "نجاح: وصلت بيانات الحركة فعلياً."
+    : "في انتظار بيانات الحركة.";
+
+  $("result").className = "status " +
+    (motionCount > 0 ? "good" : "bad");
+
+  $("diagnostic").innerHTML =
+    "Motion: " + motionCount +
+    "<br>Orientation: " + orientationCount +
+    "<br>آخر حركة: " +
+    (lastMotion ? new Date(lastMotion).toLocaleTimeString() : "لا يوجد") +
+    "<br>آخر اتجاه: " +
+    (lastOrientation ? new Date(lastOrientation).toLocaleTimeString() : "لا يوجد");
+}
+
+function clearDiagnosticTimer() {
+  if (diagnosticTimer !== null) {
+    clearTimeout(diagnosticTimer);
+    diagnosticTimer = null;
+  }
+}
+
+async function startTest() {
+  if (running) return;
+
+  if (!secureCheck()) {
+    showStatus("يلزم فتح الصفحة عبر HTTPS.", false);
+    return;
+  }
+
+  if (!("DeviceMotionEvent" in window)) {
+    showStatus("المتصفح لا يدعم مستشعر الحركة.", false);
+    return;
+  }
+
+  showStatus("جاري فحص الأذونات...", false);
+
+  try {
+    if (typeof DeviceMotionEvent.requestPermission === "function") {
+      const permission =
+        await DeviceMotionEvent.requestPermission();
+
+      if (permission !== "granted") {
+        showStatus("لم يتم منح إذن الحركة.", false);
+        return;
+      }
+    }
+
+    if (typeof DeviceOrientationEvent?.requestPermission === "function") {
+      const permission =
+        await DeviceOrientationEvent.requestPermission();
+
+      if (permission !== "granted") {
+        showStatus("إذن الاتجاه غير متاح؛ سنواصل فحص الحركة.", false);
+      }
+    }
+
+    motionCount = 0;
+    orientationCount = 0;
+    lastMotion = 0;
+    lastOrientation = 0;
+
+    $("motionCount").textContent = "0";
+    $("orientationCount").textContent = "0";
+    $("x").textContent = "--";
+    $("y").textContent = "--";
+    $("z").textContent = "--";
+    $("rotation").textContent = "--";
+
+    running = true;
+
+    window.addEventListener("devicemotion", motionHandler);
+    window.addEventListener("deviceorientation", orientationHandler);
+
+    $("start").disabled = true;
+    $("stop").disabled = false;
+
+    showStatus("تم تفعيل الاستماع إلى المستشعرات.", true);
+
+    $("result").textContent =
+      "حرّك الهاتف برفق وانتظر وصول البيانات.";
+
+    diagnosticTimer = setTimeout(() => {
+      if (!running) return;
+
+      if (motionCount === 0) {
+        $("result").textContent =
+          "لم تصل بيانات حركة خلال 10 ثوانٍ. افحص إعدادات المستشعرات.";
+        $("result").className = "status bad";
+      } else {
+        $("result").textContent =
+          "نجاح: المستشعر يرسل بيانات الحركة.";
+        $("result").className = "status good";
+      }
+    }, 10000);
+
+  } catch (error) {
+    running = false;
+    showStatus("تعذر تفعيل المستشعر: " + error.message, false);
+    $("start").disabled = false;
+    $("stop").disabled = true;
+  }
+}
+
+function stopTest() {
+  running = false;
+  clearDiagnosticTimer();
+
+  window.removeEventListener("devicemotion", motionHandler);
+  window.removeEventListener("deviceorientation", orientationHandler);
+
+  $("start").disabled = false;
+  $("stop").disabled = true;
+
+  if (motionCount > 0) {
+    $("result").textContent =
+      "نجح الاختبار: " + motionCount + " حدث حركة.";
+    $("result").className = "status good";
+    showStatus("انتهى الاختبار بنجاح.", true);
+  } else {
+    $("result").textContent = "لم تصل بيانات حركة.";
+    $("result").className = "status bad";
+    showStatus("انتهى الاختبار دون بيانات حركة.", false);
+  }
+}
+
+function resetTest() {
+  if (running) stopTest();
+
+  clearDiagnosticTimer();
+
+  motionCount = 0;
+  orientationCount = 0;
+  lastMotion = 0;
+  lastOrientation = 0;
+
+  $("motionCount").textContent = "0";
+  $("orientationCount").textContent = "0";
+  $("x").textContent = "--";
+  $("y").textContent = "--";
+  $("z").textContent = "--";
+  $("rotation").textContent = "--";
+
+  $("result").textContent = "تمت إعادة ضبط الاختبار.";
+  $("result").className = "status";
+  $("diagnostic").textContent = "لم تصل بيانات حتى الآن.";
+
+  showStatus("جاهز لاختبار جديد.", true);
+}
+
+$("start").addEventListener("click", startTest);
+$("stop").addEventListener("click", stopTest);
+$("reset").addEventListener("click", resetTest);
+
+environment();
+</script>
+</body>
+</html>
+
