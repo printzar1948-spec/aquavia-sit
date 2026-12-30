@@ -370,6 +370,15 @@ $("reset").addEventListener("click", resetTest);
 
 environment();
 </script>
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js")
+      .then(() => console.log("Offline mode registered"))
+      .catch(error => console.error("Offline error:", error));
+  });
+}
+</script>
 </body>
 </html>
 
