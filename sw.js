@@ -1,8 +1,7 @@
 
-const CACHE_NAME = "adaptive-beaconing-v09";
+const CACHE_NAME = "geomesh-ai-v2";
 
-const APP_URL =
-  "/aquavia-sit/adaptive_beaconing_v08.html";
+const APP_URL = "/aquavia-sit/geomesh-ai-v2.html";
 
 self.addEventListener("install", event => {
   event.waitUntil(
@@ -21,9 +20,8 @@ self.addEventListener("activate", event => {
           .filter(key => key !== CACHE_NAME)
           .map(key => caches.delete(key))
       )
-    )
+    ).then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
 self.addEventListener("fetch", event => {
