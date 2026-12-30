@@ -6,166 +6,199 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#10251d">
 <title>GeoMesh AI</title>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
-*{box-sizing:border-box}
-body{margin:0;background:#10251d;color:white;font-family:Arial}
-header{text-align:center;padding:15px;background:#17382b}
-header h2{margin:0;color:#b9e5c8}
-.controls{padding:12px;display:flex;flex-wrap:wrap;gap:8px}
-input{flex:1;min-width:150px;padding:12px;border-radius:8px;border:1px solid #527361;background:#20372d;color:white}
-button{padding:11px 14px;border:0;border-radius:8px;background:#267b50;color:white;font-weight:bold}
-#map{height:60vh;min-height:350px;width:100%}
-.info{padding:12px;color:#c5e4d1;font-size:13px;line-height:2}
+body {
+  margin:0;
+  padding:20px;
+  background:#10251d;
+  color:#fff;
+  font-family:Arial,sans-serif;
+}
+h2 {color:#8de0ad;text-align:center}
+.panel {
+  background:#1c352b;
+  padding:16px;
+  border-radius:14px;
+  margin:12px 0;
+}
+button {
+  width:100%;
+  padding:14px;
+  margin:7px 0;
+  border:0;
+  border-radius:10px;
+  background:#75c995;
+  color:#10251d;
+  font-size:16px;
+  font-weight:bold;
+}
+input {
+  width:95%;
+  padding:10px;
+  border-radius:8px;
+  border:0;
+}
+.item {
+  background:#294638;
+  padding:12px;
+  margin:8px 0;
+  border-radius:9px;
+  overflow-wrap:anywhere;
+}
+small {color:#b9d9c5}
 </style>
 </head>
 <body>
 
-<header>
 <h2>GeoMesh AI</h2>
-<p>Smart Geographic Navigation System</p>
-<p>نظام الملاحة الجغرافية الذكي</p>
-</header>
+<p style="text-align:center">نظام الملاحة الجغرافي الذكي</p>
 
-<div class="controls">
-<input id="search" placeholder="ابحث عن مدينة أو مكان">
-<button onclick="searchPlace()">بحث</button>
-<button onclick="locateMe()">موقعي</button>
-<button onclick="savePoint()">حفظ الموقع</button>
-<button onclick="showSaved()">المواقع المحفوظة</button>
+<div class="panel">
+<h3>📍 موقعي الحالي</h3>
+<p id="status">لم يتم تحديد الموقع بعد</p>
+<p id="coords">الإحداثيات: —</p>
+<button onclick="getLocation()">تحديد موقعي بدقة</button>
 </div>
 
-<div id="map"></div>
-
-<div class="info">
-<div>حالة النظام: <span id="status">جارٍ التحميل</span></div>
-<div id="coordinates">الموقع: لم يحدد بعد</div>
-<div id="count">المواقع المحفوظة: 0</div>
+<div class="panel">
+<h3>💾 حفظ الموقع</h3>
+<input id="placeName" placeholder="اكتب اسم الموقع">
+<button onclick="saveLocation()">حفظ الموقع الحالي</button>
 </div>
 
-<footer style="text-align:center;padding:12px;color:#9cb9a7">
-GeoMesh AI | Nezar Bachir Jdid
-</footer>
+<div class="panel">
+<h3>⭐ المواقع المحفوظة</h3>
+<div id="saved">لا توجد مواقع محفوظة</div>
+</div>
 
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<div class="panel">
+<button onclick="openMap()">فتح الموقع على الخريطة</button>
+<button onclick="exportLocations()">تصدير المواقع المحفوظة</button>
+</div>
+
 <script>
-const map=L.map('map').setView([25.4052,55.5136],12);
+let currentLat = null;
+let currentLon = null;
 
-L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
-maxZoom:19,
-attribution:'© OpenStreetMap'
-}).addTo(map);
+function getLocation() {
+  const status = document.getElementById("status");
+  status.textContent = "جارٍ تحديد الموقع...";
+  
+  if (!navigator.geolocation) {
+    status.textContent = "المتصفح لا يدعم تحديد الموقع";
+    return;
+  }
 
-let myPosition=null;
-let myMarker=null;
-let destinationMarker=null;
+  navigator.geolocation.getCurrentPosition(
+    position => {
+      currentLat = position.coords.latitude;
+      currentLon = position.coords.longitude;
 
-document.getElementById('status').textContent='الخريطة جاهزة';
-
-function locateMe(){
- document.getElementById('status').textContent='جارٍ تحديد الموقع...';
-
- if(!navigator.geolocation){
-  alert('GPS غير مدعوم');
-  return;
- }
-
- navigator.geolocation.getCurrentPosition(
- function(p){
-  const lat=p.coords.latitude;
-  const lon=p.coords.longitude;
-  myPosition=[lat,lon];
-
-  map.setView(myPosition,16);
-
-  if(myMarker) map.removeLayer(myMarker);
-
-  myMarker=L.marker(myPosition).addTo(map)
-  .bindPopup('موقعك الحالي').openPopup();
-
-  document.getElementById('coordinates').textContent=
-  'خط العرض: '+lat.toFixed(6)+' | خط الطول: '+lon.toFixed(6);
-
-  document.getElementById('status').textContent='تم تحديد الموقع بنجاح';
- },
- function(e){
-  document.getElementById('status').textContent='تعذر تحديد الموقع';
-  alert('تأكد من تفعيل GPS وإذن الموقع لكروم');
- },
- {enableHighAccuracy:true,timeout:20000,maximumAge:0}
- );
+      status.textContent = "تم تحديد الموقع بنجاح";
+      document.getElementById("coords").textContent =
+        "خط العرض: " + currentLat.toFixed(6) +
+        " | خط الطول: " + currentLon.toFixed(6);
+    },
+    error => {
+      status.textContent = "تعذر تحديد الموقع. تحقق من إذن الموقع وGPS.";
+    },
+    {enableHighAccuracy:true,timeout:20000,maximumAge:0}
+  );
 }
 
-async function searchPlace(){
- const q=document.getElementById('search').value.trim();
- if(!q){alert('اكتب اسم المكان');return;}
-
- document.getElementById('status').textContent='جارٍ البحث...';
-
- try{
-  const url='https://nominatim.openstreetmap.org/search?format=json&q='+encodeURIComponent(q);
-  const response=await fetch(url);
-  const results=await response.json();
-
-  if(!results.length){alert('لم يتم العثور على المكان');return;}
-
-  const place=results[0];
-  const lat=Number(place.lat);
-  const lon=Number(place.lon);
-
-  map.setView([lat,lon],16);
-  if(destinationMarker)map.removeLayer(destinationMarker);
-
-  destinationMarker=L.marker([lat,lon]).addTo(map)
-  .bindPopup(place.display_name).openPopup();
-
-  document.getElementById('status').textContent='تم العثور على المكان';
- }catch(e){
-  document.getElementById('status').textContent='تعذر الاتصال بالبحث';
- }
+function getSaved() {
+  try {
+    return JSON.parse(localStorage.getItem("geomesh_places") || "[]");
+  } catch(e) {
+    return [];
+  }
 }
 
-function savePoint(){
- if(!myPosition){alert('حدد موقعك أولاً');return;}
+function saveLocation() {
+  if (currentLat === null) {
+    alert("حدد موقعك أولاً");
+    return;
+  }
 
- let points=JSON.parse(localStorage.getItem('geomesh_points')||'[]');
+  const name = document.getElementById("placeName").value.trim()
+    || "موقع محفوظ";
 
- points.push({
- lat:myPosition[0],
- lon:myPosition[1],
- date:new Date().toLocaleString()
- });
+  const places = getSaved();
+  places.push({
+    name:name,
+    lat:currentLat,
+    lon:currentLon
+  });
 
- localStorage.setItem('geomesh_points',JSON.stringify(points));
- updateCount();
- alert('تم حفظ الموقع');
+  localStorage.setItem("geomesh_places",JSON.stringify(places));
+  document.getElementById("placeName").value = "";
+  showSaved();
+  alert("تم حفظ الموقع بنجاح");
 }
 
-function showSaved(){
- const points=JSON.parse(localStorage.getItem('geomesh_points')||'[]');
+function showSaved() {
+  const places = getSaved();
+  const box = document.getElementById("saved");
 
- if(!points.length){alert('لا توجد مواقع محفوظة');return;}
+  if (!places.length) {
+    box.textContent = "لا توجد مواقع محفوظة";
+    return;
+  }
 
- points.forEach((p,i)=>{
- L.marker([p.lat,p.lon]).addTo(map)
- .bindPopup('الموقع المحفوظ '+(i+1)+'<br>'+p.date);
- });
+  box.innerHTML = "";
 
- const last=points[points.length-1];
- map.setView([last.lat,last.lon],14);
+  places.forEach((p,i) => {
+    const div = document.createElement("div");
+    div.className = "item";
+
+    const title = document.createElement("b");
+    title.textContent = p.name;
+
+    const details = document.createElement("p");
+    details.textContent = p.lat.toFixed(6) + ", " + p.lon.toFixed(6);
+
+    const open = document.createElement("button");
+    open.textContent = "عرض على الخريطة";
+    open.onclick = () => {
+      window.open("https://www.google.com/maps?q=" +
+        p.lat + "," + p.lon,"_blank");
+    };
+
+    const remove = document.createElement("button");
+    remove.textContent = "حذف الموقع";
+    remove.onclick = () => {
+      const updated = getSaved();
+      updated.splice(i,1);
+      localStorage.setItem("geomesh_places",JSON.stringify(updated));
+      showSaved();
+    };
+
+    div.append(title,details,open,remove);
+    box.appendChild(div);
+  });
 }
 
-function updateCount(){
- const points=JSON.parse(localStorage.getItem('geomesh_points')||'[]');
- document.getElementById('count').textContent='المواقع المحفوظة: '+points.length;
+function openMap() {
+  if (currentLat === null) {
+    alert("حدد موقعك أولاً");
+    return;
+  }
+  window.open("https://www.google.com/maps?q=" +
+    currentLat + "," + currentLon,"_blank");
 }
 
-map.on('click',function(e){
- L.marker(e.latlng).addTo(map)
- .bindPopup('نقطة محددة على الخريطة').openPopup();
-});
+function exportLocations() {
+  const data = JSON.stringify(getSaved(),null,2);
+  const blob = new Blob([data],{type:"application/json"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "GeoMesh-locations.json";
+  a.click();
+  URL.revokeObjectURL(url);
+}
 
-updateCount();
+showSaved();
 </script>
 </body>
 </html>
