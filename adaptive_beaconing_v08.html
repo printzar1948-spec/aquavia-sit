@@ -1,335 +1,50 @@
-
-<!DOCTYPE html>
-<html lang="ar" dir="rtl">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#10251d">
-<title>GeoMesh AI</title>
-<style>
-*{box-sizing:border-box}
-body{margin:0;padding:16px;background:#10251d;color:#fff;font-family:Arial,sans-serif}
-h2{text-align:center;color:#8de0b5;margin-bottom:5px}
-.subtitle{text-align:center;color:#c4d8ce;margin-bottom:20px}
-.card{background:#19372c;border:1px solid #37634e;border-radius:14px;padding:15px;margin:12px 0}
-h3{color:#8de0b5;margin:0 0 13px}
-button{border:0;border-radius:9px;padding:12px;margin:5px 2px;background:#78d6a3;color:#10251d;font-weight:bold;font-size:15px}
-button.secondary{background:#d5e5dc}
-button.danger{background:#c96c6c;color:white}
-button:active{opacity:.7}
-input{width:100%;padding:12px;border-radius:8px;border:1px solid #668b77;margin:7px 0;font-size:16px}
-.value{font-size:18px;color:#fff;line-height:1.8}
-.small{font-size:13px;color:#c4d8ce;line-height:1.7}
-#arrow{font-size:65px;text-align:center;color:#8de0b5;margin:5px}
-.place{border-top:1px solid #426451;padding:12px 0}
-.place strong{color:#8de0b5;font-size:17px}
-.place button{font-size:13px;padding:9px}
-#message{color:#ffd27b;line-height:1.7}
-</style>
-</head>
-<body>
-
-<h2>GeoMesh AI</h2>
-<div class="subtitle">نظام الملاحة الجغرافي الذكي</div>
-
-<div class="card">
-<h3>حالة الاتصال</h3>
-<div id="connection" class="value">جارٍ الفحص...</div>
-<div class="small">يمكن استخدام GPS وحساب المسافة محلياً دون إنترنت. عرض خرائط Google يحتاج إلى الإنترنت.</div>
-</div>
-
-<div class="card">
-<h3>📍 موقعي الحالي</h3>
-<div id="gpsStatus" class="value">لم يتم تحديد الموقع بعد</div>
-<div id="coordinates" class="small">الإحداثيات: —</div>
-<button onclick="locate()">تحديد موقعي بدقة</button>
-</div>
-
-<div class="card">
-<h3>🧭 الملاحة إلى أبراج الديوان</h3>
-<div class="value">الوجهة: <strong id="homeName">أبراج الديوان</strong></div>
-<div id="distance" class="value">المسافة إلى الوجهة: —</div>
-<div id="direction" class="value">الاتجاه: —</div>
-<div id="arrow">↑</div>
-<div id="navigationStatus" class="small">بانتظار تحديد موقعك</div>
-<button onclick="calculate()">حساب المسافة والاتجاه</button>
-<button class="secondary" onclick="startCompass()">تشغيل البوصلة</button>
-</div>
-
-<div class="card">
-<h3>💾 حفظ موقع جديد</h3>
-<input id="placeName" placeholder="اكتب اسم الموقع">
-<button onclick="saveLocation()">حفظ الموقع الحالي</button>
-</div>
-
-<div class="card">
-<h3>⭐ المواقع المحفوظة</h3>
-<div id="places"></div>
-</div>
-
-<div class="card">
-<h3>🗺️ الخرائط</h3>
-<button onclick="openCurrentMap()">فتح موقعي على Google Maps</button>
-<button class="secondary" onclick="openDestinationMap()">عرض أبراج الديوان على الخريطة</button>
-</div>
-
-<div class="card">
-<h3>📦 حفظ نسخة من المواقع</h3>
-<button onclick="exportPlaces()">تصدير المواقع المحفوظة</button>
-<div id="message"></div>
-</div>
-
-<script>
-const PLACES_KEY="geomesh_places";
-const HOME_KEY="geomesh_home";
-
-let currentLat=null;
-let currentLng=null;
-let currentAccuracy=null;
-let compassHeading=null;
-
-function readPlaces(){
- try{
-  const data=JSON.parse(localStorage.getItem(PLACES_KEY)||"[]");
-  return Array.isArray(data)?data:[];
- }catch(e){return [];}
-}
-
-function savePlaces(data){
- localStorage.setItem(PLACES_KEY,JSON.stringify(data));
-}
-
-function getHome(){
- try{
-  const h=JSON.parse(localStorage.getItem(HOME_KEY)||"null");
-  if(h && Number.isFinite(Number(h.lat)) && Number.isFinite(Number(h.lng))) return h;
- }catch(e){}
- return null;
-}
-
-function setHome(lat,lng){
- const home={
-  name:"أبراج الديوان",
-  lat:Number(lat),
-  lng:Number(lng)
- };
- localStorage.setItem(HOME_KEY,JSON.stringify(home));
- document.getElementById("homeName").textContent=home.name;
- calculate();
-}
-
-function initializeHome(){
- let home=getHome();
- if(!home){
-  // الوجهة التي حددها المستخدم
-  setHome(25.416453,55.442175);
- }else{
-  document.getElementById("homeName").textContent=home.name;
- }
-}
-
-function locate(){
- if(!navigator.geolocation){
-  document.getElementById("gpsStatus").textContent="المتصفح لا يدعم GPS";
-  return;
- }
- document.getElementById("gpsStatus").textContent="جارٍ تحديد موقعك...";
- navigator.geolocation.getCurrentPosition(
-  function(pos){
-   currentLat=pos.coords.latitude;
-   currentLng=pos.coords.longitude;
-   currentAccuracy=pos.coords.accuracy;
-   document.getElementById("gpsStatus").textContent="تم تحديد الموقع بنجاح";
-   document.getElementById("coordinates").textContent=
-    "خط العرض: "+currentLat.toFixed(6)+
-    " | خط الطول: "+currentLng.toFixed(6)+
-    " | دقة GPS: "+Math.round(currentAccuracy)+" متر";
-   calculate();
-  },
-  function(err){
-   document.getElementById("gpsStatus").textContent=
-    "تعذر تحديد الموقع. تحقق من إذن الموقع وGPS.";
-   document.getElementById("navigationStatus").textContent=
-    "رمز الخطأ: "+err.code+" - "+err.message;
-  },
-  {enableHighAccuracy:true,timeout:20000,maximumAge:0}
- );
-}
-
-function distanceBetween(lat1,lon1,lat2,lon2){
- const R=6371000;
- const rad=x=>x*Math.PI/180;
- const dLat=rad(lat2-lat1);
- const dLon=rad(lon2-lon1);
- const a=Math.sin(dLat/2)**2+
-  Math.cos(rad(lat1))*Math.cos(rad(lat2))*Math.sin(dLon/2)**2;
- return R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
-}
-
-function bearingBetween(lat1,lon1,lat2,lon2){
- const rad=x=>x*Math.PI/180;
- const y=Math.sin(rad(lon2-lon1))*Math.cos(rad(lat2));
- const x=Math.cos(rad(lat1))*Math.sin(rad(lat2))-
-  Math.sin(rad(lat1))*Math.cos(rad(lat2))*Math.cos(rad(lon2-lon1));
- return (Math.atan2(y,x)*180/Math.PI+360)%360;
-}
-
-function directionName(deg){
- const names=["الشمال","الشمال الشرقي","الشرق","الجنوب الشرقي",
- "الجنوب","الجنوب الغربي","الغرب","الشمال الغربي"];
- return names[Math.round(deg/45)%8];
-}
-
-function calculate(){
- const home=getHome();
- if(currentLat===null || currentLng===null){
-  document.getElementById("distance").textContent="المسافة إلى الوجهة: —";
-  document.getElementById("direction").textContent="الاتجاه: —";
-  document.getElementById("navigationStatus").textContent="اضغط أولاً على تحديد موقعي بدقة.";
-  return;
- }
- if(!home){
-  document.getElementById("navigationStatus").textContent="لم يتم حفظ الوجهة.";
-  return;
- }
- const distance=distanceBetween(currentLat,currentLng,home.lat,home.lng);
- const bearing=bearingBetween(currentLat,currentLng,home.lat,home.lng);
- document.getElementById("distance").textContent=
-  "المسافة إلى أبراج الديوان: "+
-  (distance<1000?Math.round(distance)+" متر":(distance/1000).toFixed(2)+" كم");
- document.getElementById("direction").textContent=
-  "الاتجاه: "+directionName(bearing)+" ("+Math.round(bearing)+"°)";
- document.getElementById("arrow").style.transform=
-  "rotate("+(bearing-(compassHeading||0))+"deg)";
- document.getElementById("navigationStatus").textContent=
-  "تم حساب المسافة والاتجاه من إحداثيات GPS.";
-}
-
-function saveLocation(){
- if(currentLat===null){
-  alert("حدد موقعك أولاً.");
-  return;
- }
- let name=document.getElementById("placeName").value.trim();
- if(!name) name="موقع محفوظ";
- const data=readPlaces();
- data.push({name:name,lat:currentLat,lng:currentLng});
- savePlaces(data);
- document.getElementById("placeName").value="";
- renderPlaces();
- alert("تم حفظ الموقع.");
-}
-
-function chooseHome(index){
- const data=readPlaces();
- const p=data[index];
- if(!p)return;
- setHome(p.lat,p.lng);
- alert("تم اعتماد "+getHome().name+" وجهةً للملاحة.");
-}
-
-function deletePlace(index){
- if(!confirm("هل تريد حذف هذا الموقع المحفوظ؟"))return;
- const data=readPlaces();
- data.splice(index,1);
- savePlaces(data);
- renderPlaces();
-}
-
 function renderPlaces(){
  const data=readPlaces();
  const container=document.getElementById("places");
  container.innerHTML="";
- if(data.length===0){
-  container.textContent="لا توجد مواقع محفوظة حالياً.";
-  return;
- }
+
  data.forEach((p,i)=>{
   const div=document.createElement("div");
   div.className="place";
+
   const title=document.createElement("strong");
-  title.textContent=p.name||"موقع محفوظ";
+
+  // توحيد اسم المنزل القديم
+  const isHome =
+   p.name==="منزلي" ||
+   p.name==="منزل" ||
+   (Number(p.lat)===25.416453 &&
+    Number(p.lng)===55.442175);
+
+  title.textContent=isHome?"أبراج الديوان":(p.name||"موقع محفوظ");
+
+  if(isHome){
+   p.name="أبراج الديوان";
+  }
+
   const coords=document.createElement("div");
   coords.className="small";
-  coords.textContent=Number(p.lat).toFixed(6)+", "+Number(p.lng).toFixed(6);
+  coords.textContent=
+   Number(p.lat).toFixed(6)+", "+Number(p.lng).toFixed(6);
+
   const setButton=document.createElement("button");
   setButton.textContent="اعتماد كوجهة أبراج الديوان";
   setButton.onclick=()=>chooseHome(i);
+
   const mapButton=document.createElement("button");
   mapButton.className="secondary";
   mapButton.textContent="عرض على الخريطة";
   mapButton.onclick=()=>window.open(
    "https://www.google.com/maps?q="+p.lat+","+p.lng,"_blank");
+
   const delButton=document.createElement("button");
   delButton.className="danger";
   delButton.textContent="حذف";
   delButton.onclick=()=>deletePlace(i);
+
   div.append(title,coords,setButton,mapButton,delButton);
   container.appendChild(div);
  });
+
+ savePlaces(data);
 }
-
-function openCurrentMap(){
- if(currentLat===null){alert("حدد موقعك أولاً.");return;}
- window.open("https://www.google.com/maps?q="+currentLat+","+currentLng,"_blank");
-}
-
-function openDestinationMap(){
- const h=getHome();
- if(!h)return;
- window.open("https://www.google.com/maps?q="+h.lat+","+h.lng,"_blank");
-}
-
-function exportPlaces(){
- const data={
-  savedPlaces:readPlaces(),
-  destination:getHome()
- };
- const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
- const url=URL.createObjectURL(blob);
- const a=document.createElement("a");
- a.href=url;
- a.download="GeoMesh-places.json";
- a.click();
- URL.revokeObjectURL(url);
-}
-
-async function startCompass(){
- try{
-  if(typeof DeviceOrientationEvent!=="undefined" &&
-     typeof DeviceOrientationEvent.requestPermission==="function"){
-   const permission=await DeviceOrientationEvent.requestPermission();
-   if(permission!=="granted"){
-    alert("لم يتم السماح باستخدام البوصلة.");
-    return;
-   }
-  }
-  window.addEventListener("deviceorientation",function(e){
-   if(e.webkitCompassHeading!==undefined){
-    compassHeading=e.webkitCompassHeading;
-   }else if(e.alpha!==null){
-    compassHeading=(360-e.alpha)%360;
-   }
-   calculate();
-  },true);
-  alert("تم تشغيل قراءة اتجاه الهاتف إذا كان المستشعر مدعوماً.");
- }catch(e){
-  alert("تعذر تشغيل البوصلة على هذا الجهاز.");
- }
-}
-
-document.getElementById("connection").textContent=
- navigator.onLine?"متصل بالإنترنت":"غير متصل بالإنترنت";
-
-window.addEventListener("online",()=>{
- document.getElementById("connection").textContent="متصل بالإنترنت";
-});
-window.addEventListener("offline",()=>{
- document.getElementById("connection").textContent="غير متصل بالإنترنت";
-});
-
-initializeHome();
-renderPlaces();
-</script>
-</body>
-</html>
