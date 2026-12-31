@@ -62,7 +62,7 @@ input{
 <div class="panel">
 <h3>🌐 حالة الاتصال</h3>
 <p id="network"></p>
-<p id="offline">نظام التخزين دون إنترنت</p>
+<p id="offline">جارٍ فحص التخزين دون إنترنت...</p>
 </div>
 
 <div class="panel">
@@ -165,21 +165,8 @@ window.addEventListener("online",updateNetwork);
 window.addEventListener("offline",updateNetwork);
 updateNetwork();
 
-// التخزين دون إنترنت
+// التخزين دون إنترنت - تسجيل واحد فقط
 
-if("serviceWorker" in navigator){
- window.addEventListener("load",()=>{
-  navigator.serviceWorker.register("./sw.js")
-  .then(()=>{
-   $("offline").textContent=
-   "تم تسجيل نظام التشغيل دون إنترنت";
-  })
-  .catch(()=>{
-   $("offline").textContent=
-   "تعذر تسجيل التخزين دون إنترنت";
-  });
- });
-}
 if("serviceWorker" in navigator){
  window.addEventListener("load",()=>{
   navigator.serviceWorker.register(
@@ -195,6 +182,7 @@ if("serviceWorker" in navigator){
   });
  });
 }
+
 // حساب المسافة
 
 function distance(a,b,c,d){
@@ -333,18 +321,12 @@ function smoothCompass(value){
  const dt=Math.min(now-lastCompassTime,500);
  lastCompassTime=now;
 
- // حساب أقصر فرق زاوي
-
  let difference=
  ((targetHeading-compassHeading+540)%360)-180;
-
- // تجاهل الاهتزازات الصغيرة جداً
 
  if(Math.abs(difference)<0.7){
   return compassHeading;
  }
-
- // فلتر تنعيم زمني
 
  const alpha=1-Math.exp(-dt/260);
 
@@ -355,22 +337,17 @@ function smoothCompass(value){
  return compassHeading;
 }
 
-// معالجة قراءة البوصلة المطلقة
+// قراءة البوصلة المطلقة
 
 function handleAbsolute(e){
 
  let heading=null;
 
  if(typeof e.webkitCompassHeading==="number"){
-
   heading=e.webkitCompassHeading;
-
  }else if(typeof e.alpha==="number"){
-
   heading=360-e.alpha;
-
  }else{
-
   return;
  }
 
@@ -380,12 +357,9 @@ function handleAbsolute(e){
  updateCompass(heading,true);
 }
 
-// معالجة قراءة البوصلة العادية
+// قراءة البوصلة العادية
 
 function handleRelative(e){
-
- // لا نسمح للقراءة العادية بإفساد
- // القراءة المطلقة عند توفرها
 
  if(Date.now()-lastAbsoluteAt<1200){
   return;
@@ -395,17 +369,12 @@ function handleRelative(e){
  let isAbsolute=false;
 
  if(typeof e.webkitCompassHeading==="number"){
-
   heading=e.webkitCompassHeading;
   isAbsolute=true;
-
  }else if(typeof e.alpha==="number"){
-
   heading=360-e.alpha;
   isAbsolute=e.absolute===true;
-
  }else{
-
   return;
  }
 
@@ -443,18 +412,13 @@ function updateCompass(value,isAbsolute){
 async function startCompass(){
 
  if(compassStarted){
-
-  $("compassStatus").textContent=
-  "البوصلة قيد التشغيل";
-
+  $("compassStatus").textContent="البوصلة قيد التشغيل";
   return;
  }
 
  if(!window.DeviceOrientationEvent){
-
   $("compassStatus").textContent=
   "الجهاز لا يدعم مستشعر الاتجاه";
-
   return;
  }
 
@@ -466,10 +430,7 @@ async function startCompass(){
    await DeviceOrientationEvent.requestPermission();
 
    if(permission!=="granted"){
-
-    $("compassStatus").textContent=
-    "لم تتم الموافقة على الإذن";
-
+    $("compassStatus").textContent="لم تتم الموافقة على الإذن";
     return;
    }
   }
@@ -494,10 +455,8 @@ async function startCompass(){
   setTimeout(()=>{
 
    if(!smoothReady){
-
     $("compassStatus").textContent=
     "لم تصل قراءة. تحقق من مستشعر الاتجاه.";
-
    }
 
   },5000);
@@ -515,7 +474,6 @@ async function startCompass(){
 function navigateHome(){
 
  if(currentLat===null){
-
   alert("حدد موقعك الحالي أولاً");
   return;
  }
@@ -532,22 +490,17 @@ function navigateHome(){
 function getSaved(){
 
  try{
-
   return JSON.parse(
    localStorage.getItem("geomesh_places")||"[]"
   );
-
  }catch(e){
-
   return [];
-
  }
 }
 
 function saveLocation(){
 
  if(currentLat===null){
-
   alert("حدد موقعك أولاً");
   return;
  }
@@ -555,13 +508,9 @@ function saveLocation(){
  const places=getSaved();
 
  places.push({
-
-  name:
-  $("placeName").value.trim()||"موقع محفوظ",
-
+  name:$("placeName").value.trim()||"موقع محفوظ",
   lat:currentLat,
   lon:currentLon
-
  });
 
  try{
@@ -579,7 +528,6 @@ function saveLocation(){
  }
 
  $("placeName").value="";
-
  showSaved();
 
  alert("تم حفظ الموقع");
@@ -590,7 +538,6 @@ function saveLocation(){
 function showSaved(){
 
  const box=$("saved");
-
  box.innerHTML="";
 
  const places=getSaved();
@@ -604,12 +551,10 @@ function showSaved(){
   title.textContent=name;
 
   const coords=document.createElement("p");
-
   coords.textContent=
   lat.toFixed(6)+", "+lon.toFixed(6);
 
   const open=document.createElement("button");
-
   open.textContent="عرض على الخريطة";
 
   open.onclick=()=>window.open(
@@ -622,13 +567,11 @@ function showSaved(){
   if(index!==null){
 
    const del=document.createElement("button");
-
    del.textContent="حذف الموقع";
 
    del.onclick=()=>{
 
     const updated=getSaved();
-
     updated.splice(index,1);
 
     localStorage.setItem(
@@ -637,7 +580,6 @@ function showSaved(){
     );
 
     showSaved();
-
    };
 
    div.appendChild(del);
@@ -654,9 +596,7 @@ function showSaved(){
  );
 
  places.forEach((p,i)=>{
-
   addPlace(p.name,p.lat,p.lon,i);
-
  });
 }
 
@@ -665,7 +605,6 @@ function showSaved(){
 function openMap(){
 
  if(currentLat===null){
-
   alert("حدد موقعك أولاً");
   return;
  }
@@ -692,12 +631,10 @@ function exportLocations(){
  );
 
  const url=URL.createObjectURL(blob);
-
  const a=document.createElement("a");
 
  a.href=url;
  a.download="GeoMesh-locations.json";
-
  a.click();
 
  setTimeout(()=>{
