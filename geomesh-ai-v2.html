@@ -1,30 +1,63 @@
+
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#10251d">
-<title>GeoMesh AI 1.4</title>
+<title>GeoMesh AI 2.1</title>
+
 <style>
 *{box-sizing:border-box}
-body{margin:0;padding:16px;background:#10251d;color:white;font-family:Arial}
+body{
+ margin:0;padding:16px;
+ background:#10251d;color:white;
+ font-family:Arial,sans-serif
+}
 h2{text-align:center;color:#8de0ad}
 h3{color:#a8e9bf}
-.panel{background:#1c352b;padding:16px;margin:14px 0;border-radius:14px}
-.home{border:2px solid #8de0ad;background:#315640}
-button{width:100%;padding:14px;margin:7px 0;border:0;border-radius:10px;background:#75c995;color:#10251d;font-size:16px;font-weight:bold}
-input{width:100%;padding:12px;border-radius:8px;border:0;font-size:16px}
-.item{background:#294638;padding:12px;margin:8px 0;border-radius:9px}
-.arrow{font-size:85px;text-align:center;color:#8de0ad;transition:transform .2s}
+.panel{
+ background:#1c352b;padding:16px;
+ margin:14px 0;border-radius:14px
+}
+.home{
+ border:2px solid #8de0ad;
+ background:#315640
+}
+button{
+ width:100%;padding:14px;margin:7px 0;
+ border:0;border-radius:10px;
+ background:#75c995;color:#10251d;
+ font-size:16px;font-weight:bold
+}
+input{
+ width:100%;padding:12px;
+ border-radius:8px;border:0;font-size:16px
+}
+.item{
+ background:#294638;padding:12px;
+ margin:8px 0;border-radius:9px
+}
+.arrow{
+ font-size:85px;text-align:center;
+ color:#8de0ad;
+ transform:rotate(0deg);
+ transition:transform .25s linear;
+}
 .small{color:#b9d2c3;font-size:13px}
 .result{font-size:18px;line-height:1.8}
 .compassStatus{color:#8de0ad;font-weight:bold}
+.version{
+ text-align:center;color:#b9d2c3;font-size:12px
+}
 </style>
 </head>
+
 <body>
 
-<h2>GeoMesh AI 1.4</h2>
+<h2>GeoMesh AI 2.1</h2>
 <p style="text-align:center">نظام الملاحة الجغرافي الذكي</p>
+<p class="version">الإصدار 2.1 – الملاحة الذكية والبوصلة المحسّنة</p>
 
 <div class="panel">
 <h3>🌐 حالة الاتصال</h3>
@@ -66,8 +99,8 @@ input{width:100%;padding:12px;border-radius:8px;border:0;font-size:16px}
 <div class="arrow" id="homeArrow">↑</div>
 
 <p class="small" style="text-align:center">
+تم تحسين ثبات السهم وتقليل الاهتزاز.
 أدر الهاتف ببطء لمشاهدة تغير الاتجاه.
-السهم يشير نحو المنزل عند توفر قراءة بوصلة مطلقة.
 </p>
 </div>
 
@@ -88,6 +121,7 @@ input{width:100%;padding:12px;border-radius:8px;border:0;font-size:16px}
 </div>
 
 <script>
+
 const HOME={
  name:"أبراج الديوان",
  lat:25.416453,
@@ -96,10 +130,15 @@ const HOME={
 
 let currentLat=null;
 let currentLon=null;
+
 let compassHeading=null;
+let targetHeading=null;
 let compassStarted=false;
 let absoluteHeading=false;
+
+let lastAbsoluteAt=0;
 let lastCompassTime=0;
+let smoothReady=false;
 
 const $=id=>document.getElementById(id);
 
@@ -115,64 +154,112 @@ function directionName(a){
  return names[Math.round(normalize(a)/45)%8];
 }
 
+// الاتصال
+
 function updateNetwork(){
  $("network").textContent=navigator.onLine?
  "متصل بالإنترنت":"غير متصل بالإنترنت";
 }
+
 window.addEventListener("online",updateNetwork);
 window.addEventListener("offline",updateNetwork);
 updateNetwork();
 
+// التخزين دون إنترنت
+
 if("serviceWorker" in navigator){
  window.addEventListener("load",()=>{
   navigator.serviceWorker.register("./sw.js")
-  .then(()=> $("offline").textContent=
-  "تم تسجيل نظام التشغيل دون إنترنت")
-  .catch(()=> $("offline").textContent=
-  "تعذر تسجيل التخزين دون إنترنت");
+  .then(()=>{
+   $("offline").textContent=
+   "تم تسجيل نظام التشغيل دون إنترنت";
+  })
+  .catch(()=>{
+   $("offline").textContent=
+   "تعذر تسجيل التخزين دون إنترنت";
+  });
  });
 }
+
+// حساب المسافة
 
 function distance(a,b,c,d){
  const R=6371000;
  const rad=x=>x*Math.PI/180;
+
  const x=rad(c-a);
  const y=rad(d-b);
- const v=Math.sin(x/2)**2+
- Math.cos(rad(a))*Math.cos(rad(c))*Math.sin(y/2)**2;
- return R*2*Math.atan2(Math.sqrt(v),Math.sqrt(1-v));
+
+ const v=
+ Math.sin(x/2)**2+
+ Math.cos(rad(a))*Math.cos(rad(c))*
+ Math.sin(y/2)**2;
+
+ return R*2*Math.atan2(
+  Math.sqrt(v),Math.sqrt(1-v)
+ );
 }
+
+// حساب الاتجاه الجغرافي
 
 function bearing(a,b,c,d){
  const rad=x=>x*Math.PI/180;
- const y=Math.sin(rad(d-b))*Math.cos(rad(c));
- const x=Math.cos(rad(a))*Math.sin(rad(c))-
- Math.sin(rad(a))*Math.cos(rad(c))*Math.cos(rad(d-b));
+
+ const y=
+ Math.sin(rad(d-b))*Math.cos(rad(c));
+
+ const x=
+ Math.cos(rad(a))*Math.sin(rad(c))-
+ Math.sin(rad(a))*Math.cos(rad(c))*
+ Math.cos(rad(d-b));
+
  return normalize(Math.atan2(y,x)*180/Math.PI);
 }
 
+// تحديث الملاحة
+
 function updateNavigation(){
+
  if(currentLat===null)return;
 
- const d=distance(currentLat,currentLon,HOME.lat,HOME.lon);
- const b=bearing(currentLat,currentLon,HOME.lat,HOME.lon);
+ const d=distance(
+  currentLat,currentLon,HOME.lat,HOME.lon
+ );
 
- $("destination").textContent="الوجهة: "+HOME.name;
- $("homeDistance").textContent="المسافة المباشرة: "+
- (d>=1000?(d/1000).toFixed(2)+" كم":d.toFixed(0)+" متر");
+ const b=bearing(
+  currentLat,currentLon,HOME.lat,HOME.lon
+ );
+
+ $("destination").textContent=
+ "الوجهة: "+HOME.name;
+
+ $("homeDistance").textContent=
+ "المسافة المباشرة: "+
+ (d>=1000?
+  (d/1000).toFixed(2)+" كم":
+  d.toFixed(0)+" متر"
+ );
 
  $("homeDirection").textContent=
- "اتجاه المنزل: "+directionName(b)+" ("+b.toFixed(1)+"°)";
+ "اتجاه المنزل: "+directionName(b)+
+ " ("+b.toFixed(1)+"°)";
 
  if(compassHeading!==null && absoluteHeading){
+
   $("homeArrow").style.transform=
   "rotate("+normalize(b-compassHeading)+"deg)";
+
  }else{
+
   $("homeArrow").style.transform="rotate(0deg)";
+
  }
 }
 
+// تحديد الموقع
+
 function getLocation(){
+
  if(!navigator.geolocation){
   alert("تحديد الموقع غير مدعوم");
   return;
@@ -181,10 +268,12 @@ function getLocation(){
  $("status").textContent="جارٍ تحديد الموقع...";
 
  navigator.geolocation.getCurrentPosition(p=>{
+
   currentLat=p.coords.latitude;
   currentLon=p.coords.longitude;
 
   $("status").textContent="تم تحديد الموقع بنجاح";
+
   $("coords").textContent=
   "خط العرض: "+currentLat.toFixed(6)+
   " | خط الطول: "+currentLon.toFixed(6);
@@ -196,8 +285,10 @@ function getLocation(){
   updateNavigation();
 
  },e=>{
+
   $("status").textContent="تعذر تحديد الموقع";
   alert("تحقق من إذن الموقع وإعدادات GPS.");
+
  },{
   enableHighAccuracy:true,
   timeout:25000,
@@ -205,131 +296,293 @@ function getLocation(){
  });
 }
 
-function handleOrientation(e){
+// تنعيم البوصلة
+
+function smoothCompass(value){
+
+ value=normalize(value);
+
+ if(!smoothReady){
+
+  compassHeading=value;
+  targetHeading=value;
+  smoothReady=true;
+  lastCompassTime=Date.now();
+
+  return compassHeading;
+ }
+
+ targetHeading=value;
+
+ const now=Date.now();
+
+ const dt=Math.min(now-lastCompassTime,500);
+ lastCompassTime=now;
+
+ // حساب أقصر فرق زاوي
+
+ let difference=
+ ((targetHeading-compassHeading+540)%360)-180;
+
+ // تجاهل الاهتزازات الصغيرة جداً
+
+ if(Math.abs(difference)<0.7){
+  return compassHeading;
+ }
+
+ // فلتر تنعيم زمني
+
+ const alpha=1-Math.exp(-dt/260);
+
+ compassHeading=normalize(
+  compassHeading+difference*alpha
+ );
+
+ return compassHeading;
+}
+
+// معالجة قراءة البوصلة المطلقة
+
+function handleAbsolute(e){
+
+ let heading=null;
+
+ if(typeof e.webkitCompassHeading==="number"){
+
+  heading=e.webkitCompassHeading;
+
+ }else if(typeof e.alpha==="number"){
+
+  heading=360-e.alpha;
+
+ }else{
+
+  return;
+ }
+
+ lastAbsoluteAt=Date.now();
+ absoluteHeading=true;
+
+ updateCompass(heading,true);
+}
+
+// معالجة قراءة البوصلة العادية
+
+function handleRelative(e){
+
+ // لا نسمح للقراءة العادية بإفساد
+ // القراءة المطلقة عند توفرها
+
+ if(Date.now()-lastAbsoluteAt<1200){
+  return;
+ }
+
  let heading=null;
  let isAbsolute=false;
 
  if(typeof e.webkitCompassHeading==="number"){
+
   heading=e.webkitCompassHeading;
   isAbsolute=true;
+
  }else if(typeof e.alpha==="number"){
-  heading=normalize(360-e.alpha);
+
+  heading=360-e.alpha;
   isAbsolute=e.absolute===true;
+
+ }else{
+
+  return;
  }
 
- if(heading===null)return;
-
- compassHeading=normalize(heading);
  absoluteHeading=isAbsolute;
- lastCompassTime=Date.now();
 
- $("compassStatus").textContent=isAbsolute?
+ if(isAbsolute){
+  lastAbsoluteAt=Date.now();
+ }
+
+ updateCompass(heading,isAbsolute);
+}
+
+// تحديث واجهة البوصلة
+
+function updateCompass(value,isAbsolute){
+
+ const result=smoothCompass(value);
+
+ $("compassStatus").textContent=
+ isAbsolute?
  "🟢 البوصلة تعمل – قراءة مطلقة":
  "🟡 المستشعر يعمل – القراءة غير مطلقة";
 
  $("headingText").textContent=
- "اتجاه الهاتف: "+compassHeading.toFixed(1)+" درجة";
+ "اتجاه الهاتف: "+result.toFixed(1)+" درجة";
 
  $("cardinal").textContent=
- "الاتجاه: "+directionName(compassHeading);
+ "الاتجاه: "+directionName(result);
 
  updateNavigation();
 }
 
+// تشغيل البوصلة
+
 async function startCompass(){
+
  if(compassStarted){
-  $("compassStatus").textContent="البوصلة قيد التشغيل";
+
+  $("compassStatus").textContent=
+  "البوصلة قيد التشغيل";
+
   return;
  }
 
  if(!window.DeviceOrientationEvent){
-  $("compassStatus").textContent="الجهاز لا يدعم مستشعر الاتجاه";
+
+  $("compassStatus").textContent=
+  "الجهاز لا يدعم مستشعر الاتجاه";
+
   return;
  }
 
  try{
+
   if(typeof DeviceOrientationEvent.requestPermission==="function"){
+
    const permission=
    await DeviceOrientationEvent.requestPermission();
 
    if(permission!=="granted"){
-    $("compassStatus").textContent="لم تتم الموافقة على الإذن";
+
+    $("compassStatus").textContent=
+    "لم تتم الموافقة على الإذن";
+
     return;
    }
   }
 
   window.addEventListener(
-   "deviceorientationabsolute",handleOrientation,true
+   "deviceorientationabsolute",
+   handleAbsolute,
+   true
   );
 
   window.addEventListener(
-   "deviceorientation",handleOrientation,true
+   "deviceorientation",
+   handleRelative,
+   true
   );
 
   compassStarted=true;
+
   $("compassStatus").textContent=
   "تم تشغيل المستشعر، بانتظار القراءة...";
 
   setTimeout(()=>{
-   if(compassHeading===null){
+
+   if(!smoothReady){
+
     $("compassStatus").textContent=
-    "لم تصل قراءة. تحقق من مستشعر الاتجاه وإعدادات الهاتف.";
+    "لم تصل قراءة. تحقق من مستشعر الاتجاه.";
+
    }
+
   },5000);
 
  }catch(e){
+
   $("compassStatus").textContent=
   "تعذر تشغيل البوصلة. تحقق من أذونات الجهاز.";
+
  }
 }
 
+// الملاحة إلى المنزل
+
 function navigateHome(){
+
  if(currentLat===null){
+
   alert("حدد موقعك الحالي أولاً");
   return;
  }
+
  updateNavigation();
- $("destination").scrollIntoView({behavior:"smooth"});
+
+ $("destination").scrollIntoView({
+  behavior:"smooth"
+ });
 }
 
+// المواقع المحفوظة
+
 function getSaved(){
+
  try{
-  return JSON.parse(localStorage.getItem("geomesh_places")||"[]");
- }catch(e){return []}
+
+  return JSON.parse(
+   localStorage.getItem("geomesh_places")||"[]"
+  );
+
+ }catch(e){
+
+  return [];
+
+ }
 }
 
 function saveLocation(){
+
  if(currentLat===null){
+
   alert("حدد موقعك أولاً");
   return;
  }
 
  const places=getSaved();
+
  places.push({
-  name:$("placeName").value.trim()||"موقع محفوظ",
+
+  name:
+  $("placeName").value.trim()||"موقع محفوظ",
+
   lat:currentLat,
   lon:currentLon
+
  });
 
  try{
-  localStorage.setItem("geomesh_places",JSON.stringify(places));
+
+  localStorage.setItem(
+   "geomesh_places",
+   JSON.stringify(places)
+  );
+
  }catch(e){
+
   alert("تعذر الحفظ");
   return;
+
  }
 
  $("placeName").value="";
+
  showSaved();
+
  alert("تم حفظ الموقع");
 }
 
+// عرض المواقع
+
 function showSaved(){
+
  const box=$("saved");
+
  box.innerHTML="";
 
  const places=getSaved();
 
  function addPlace(name,lat,lon,index){
+
   const div=document.createElement("div");
   div.className="item";
 
@@ -337,63 +590,111 @@ function showSaved(){
   title.textContent=name;
 
   const coords=document.createElement("p");
-  coords.textContent=lat.toFixed(6)+", "+lon.toFixed(6);
+
+  coords.textContent=
+  lat.toFixed(6)+", "+lon.toFixed(6);
 
   const open=document.createElement("button");
+
   open.textContent="عرض على الخريطة";
+
   open.onclick=()=>window.open(
-   "https://www.google.com/maps?q="+lat+","+lon,"_blank");
+   "https://www.google.com/maps?q="+lat+","+lon,
+   "_blank"
+  );
 
   div.append(title,coords,open);
 
   if(index!==null){
+
    const del=document.createElement("button");
+
    del.textContent="حذف الموقع";
+
    del.onclick=()=>{
+
     const updated=getSaved();
+
     updated.splice(index,1);
-    localStorage.setItem("geomesh_places",
-    JSON.stringify(updated));
+
+    localStorage.setItem(
+     "geomesh_places",
+     JSON.stringify(updated)
+    );
+
     showSaved();
+
    };
+
    div.appendChild(del);
   }
 
   box.appendChild(div);
  }
 
- addPlace("🏠 أبراج الديوان",HOME.lat,HOME.lon,null);
+ addPlace(
+  "🏠 أبراج الديوان",
+  HOME.lat,
+  HOME.lon,
+  null
+ );
 
  places.forEach((p,i)=>{
+
   addPlace(p.name,p.lat,p.lon,i);
+
  });
 }
 
+// فتح Google Maps
+
 function openMap(){
+
  if(currentLat===null){
+
   alert("حدد موقعك أولاً");
   return;
  }
+
  window.open(
- "https://www.google.com/maps?q="+currentLat+","+currentLon,
- "_blank");
+  "https://www.google.com/maps?q="+
+  currentLat+","+currentLon,
+  "_blank"
+ );
 }
 
+// تصدير المواقع
+
 function exportLocations(){
- const data={home:HOME,saved:getSaved()};
+
+ const data={
+  home:HOME,
+  saved:getSaved()
+ };
+
  const blob=new Blob(
   [JSON.stringify(data,null,2)],
   {type:"application/json"}
  );
+
  const url=URL.createObjectURL(blob);
+
  const a=document.createElement("a");
+
  a.href=url;
  a.download="GeoMesh-locations.json";
+
  a.click();
- setTimeout(()=>URL.revokeObjectURL(url),1000);
+
+ setTimeout(()=>{
+  URL.revokeObjectURL(url);
+ },1000);
 }
 
+// بدء العرض
+
 showSaved();
+
 </script>
 </body>
 </html>
