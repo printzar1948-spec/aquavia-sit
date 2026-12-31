@@ -4,381 +4,255 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#101916">
-<title>Adaptive Beaconing - Test 0.8</title>
+<meta name="theme-color" content="#10251d">
+<title>GeoMesh AI - نظام الملاحة الذكي</title>
+
 <style>
-:root {
-  color-scheme: dark;
-  --bg:#101916;
-  --panel:#1b2924;
-  --accent:#55d6a0;
-  --muted:#aab9b1;
-  --danger:#ff7777;
+*{box-sizing:border-box}
+body{
+ margin:0;
+ padding:16px;
+ background:#10251d;
+ color:#fff;
+ font-family:Arial,sans-serif;
 }
-* {box-sizing:border-box}
-body {
-  margin:0;
-  padding:18px;
-  background:var(--bg);
-  color:#fff;
-  font-family:Arial,sans-serif;
-  line-height:1.7;
+h2{text-align:center;color:#8de0b5}
+.panel{
+ background:#1b3027;
+ border:1px solid #355746;
+ border-radius:12px;
+ padding:15px;
+ margin:12px 0;
 }
-main {max-width:650px;margin:auto}
-h1 {font-size:25px;color:var(--accent)}
-.subtitle {color:var(--muted)}
-.card {
-  background:var(--panel);
-  border:1px solid #34483e;
-  border-radius:14px;
-  padding:16px;
-  margin:14px 0;
+button,input{
+ width:100%;
+ padding:13px;
+ margin:6px 0;
+ border-radius:8px;
+ border:0;
+ font-size:16px;
 }
-.grid {
-  display:grid;
-  grid-template-columns:repeat(2,1fr);
-  gap:10px;
+button{
+ background:#23865b;
+ color:white;
+ font-weight:bold;
 }
-.value {
-  font-size:23px;
-  font-weight:bold;
-  color:var(--accent);
-  direction:ltr;
-  text-align:center;
-  overflow-wrap:anywhere;
+button.secondary{background:#345448}
+input{background:#fff;color:#111}
+.status{color:#8de0b5;font-weight:bold}
+.small{font-size:13px;color:#c2d6cb}
+#map{
+ height:320px;
+ width:100%;
+ border-radius:10px;
+ background:#263b31;
 }
-.label {color:var(--muted);font-size:13px}
-button {
-  border:0;
-  border-radius:10px;
-  padding:13px;
-  font-size:16px;
-  font-weight:bold;
-  cursor:pointer;
+.saved{
+ border-bottom:1px solid #456354;
+ padding:10px 0;
 }
-#start {background:var(--accent);color:#102019;width:100%}
-#stop {background:#744747;color:white;width:100%}
-#reset {background:#34483e;color:white;width:100%}
-button:disabled {opacity:.4}
-.status {
-  padding:12px;
-  border-radius:9px;
-  background:#26372f;
-  margin-top:10px;
-}
-.good {color:var(--accent)}
-.bad {color:var(--danger)}
-.small {font-size:13px;color:var(--muted)}
+a{color:#8de0b5}
 </style>
 </head>
+
 <body>
-<main>
-<h1>Adaptive Beaconing</h1>
-<div class="subtitle">MOBILE TEST BUILD · VERSION 0.8</div>
 
-<div class="card">
-<h3>١. حالة البيئة</h3>
-<div id="environment"></div>
-<div id="permission" class="status">في انتظار بدء الفحص</div>
-</div>
+<h2>🌍 GeoMesh AI</h2>
+<p style="text-align:center">نظام الملاحة الجغرافي الذكي</p>
 
-<div class="card">
-<h3>٢. مستشعرات الحركة</h3>
-<div class="grid">
-<div>
-<div class="label">Motion Events</div>
-<div class="value" id="motionCount">0</div>
-</div>
-<div>
-<div class="label">Orientation Events</div>
-<div class="value" id="orientationCount">0</div>
-</div>
-<div>
-<div class="label">Acceleration X</div>
-<div class="value" id="x">--</div>
-</div>
-<div>
-<div class="label">Acceleration Y</div>
-<div class="value" id="y">--</div>
-</div>
-<div>
-<div class="label">Acceleration Z</div>
-<div class="value" id="z">--</div>
-</div>
-<div>
-<div class="label">Rotation Rate</div>
-<div class="value" id="rotation">--</div>
-</div>
-</div>
+<div class="panel">
+<h3>📡 حالة النظام</h3>
+<p id="connection" class="status">جارٍ فحص الاتصال...</p>
+<p id="gpsStatus">لم يتم تحديد الموقع بعد</p>
+<p class="small">يعمل تحديد الموقع عبر GPS عند توفر إذن الموقع.</p>
 </div>
 
-<div class="card">
-<h3>٣. تنفيذ الاختبار</h3>
-<button id="start">بدء اختبار الحركة</button>
-<br><br>
-<button id="stop" disabled>إيقاف الاختبار</button>
-<br><br>
-<button id="reset">إعادة ضبط النتائج</button>
-<div id="result" class="status">لم يبدأ الاختبار بعد.</div>
+<div class="panel">
+<h3>📍 موقعي الحالي</h3>
+<p>خط العرض: <span id="lat">—</span></p>
+<p>خط الطول: <span id="lng">—</span></p>
+<button onclick="getLocation()">تحديد موقعي بدقة</button>
 </div>
 
-<div class="card">
-<h3>٤. تشخيص المستشعرات</h3>
-<div id="diagnostic">لم تصل بيانات حتى الآن.</div>
-<p class="small">
-الفحص محلي على الهاتف. لا يستخدم Bluetooth
-ولا يرسل بيانات إلى أي خادم.
+<div class="panel">
+<h3>💾 حفظ الموقع</h3>
+<input id="placeName" placeholder="اكتب اسم الموقع: منزل، عمل...">
+<button onclick="saveLocation()">حفظ الموقع الحالي</button>
+</div>
+
+<div class="panel">
+<h3>⭐ المواقع المحفوظة</h3>
+<div id="savedPlaces">لا توجد مواقع محفوظة.</div>
+</div>
+
+<div class="panel">
+<h3>🗺️ الخريطة</h3>
+<div id="map">
+<p style="text-align:center;padding-top:100px">
+الخريطة تحتاج إلى اتصال بالإنترنت لتحميلها.
 </p>
 </div>
-</main>
+<button class="secondary" onclick="openMap()">عرض موقعي على الخريطة</button>
+</div>
+
+<div class="panel">
+<h3>🔒 الخصوصية</h3>
+<p class="small">
+يتم حفظ المواقع محلياً في متصفح الهاتف.
+لا يتم إرسال قائمة المواقع المحفوظة إلى خادم.
+</p>
+</div>
 
 <script>
-"use strict";
+let currentLat=null;
+let currentLng=null;
 
-const $ = id => document.getElementById(id);
-
-let running = false;
-let motionCount = 0;
-let orientationCount = 0;
-let lastMotion = 0;
-let lastOrientation = 0;
-let diagnosticTimer = null;
-
-function secureCheck() {
-  return window.isSecureContext ||
-    location.hostname === "localhost";
+function updateConnection(){
+ document.getElementById("connection").textContent =
+ navigator.onLine ? "متصل بالإنترنت" : "غير متصل بالإنترنت";
 }
 
-function environment() {
-  $("environment").innerHTML =
-    "HTTPS: <b class='" +
-    (secureCheck() ? "good" : "bad") + "'>" +
-    (secureCheck() ? "نعم" : "لا") + "</b><br>" +
-    "DeviceMotionEvent: <b>" +
-    typeof window.DeviceMotionEvent + "</b><br>" +
-    "DeviceOrientationEvent: <b>" +
-    typeof window.DeviceOrientationEvent + "</b><br>" +
-    "المتصفح: <span class='small'>" +
-    navigator.userAgent + "</span>";
+window.addEventListener("online",updateConnection);
+window.addEventListener("offline",updateConnection);
+updateConnection();
+
+function getLocation(){
+ const status=document.getElementById("gpsStatus");
+
+ if(!navigator.geolocation){
+  status.textContent="المتصفح لا يدعم تحديد الموقع.";
+  return;
+ }
+
+ status.textContent="جارٍ تحديد الموقع...";
+
+ navigator.geolocation.getCurrentPosition(
+  function(position){
+   currentLat=position.coords.latitude;
+   currentLng=position.coords.longitude;
+
+   document.getElementById("lat").textContent=currentLat.toFixed(6);
+   document.getElementById("lng").textContent=currentLng.toFixed(6);
+
+   status.textContent=
+    "تم تحديد الموقع بنجاح. دقة تقريبية: "+
+    Math.round(position.coords.accuracy)+" متر";
+
+   showMap();
+  },
+  function(error){
+   const messages={
+    1:"إذن الموقع غير مسموح. فعّل إذن الموقع للمتصفح.",
+    2:"تعذر تحديد الموقع. تحقق من GPS.",
+    3:"انتهت مهلة تحديد الموقع. حاول مجدداً."
+   };
+   status.textContent=messages[error.code]||"تعذر تحديد الموقع.";
+  },
+  {enableHighAccuracy:true,timeout:20000,maximumAge:0}
+ );
 }
 
-function showStatus(message, good=false) {
-  $("permission").textContent = message;
-  $("permission").className =
-    "status " + (good ? "good" : "bad");
+function saveLocation(){
+ if(currentLat===null){
+  alert("حدد موقعك أولاً.");
+  return;
+ }
+
+ const name=document.getElementById("placeName").value.trim();
+ if(!name){
+  alert("اكتب اسم الموقع أولاً.");
+  return;
+ }
+
+ let places=JSON.parse(localStorage.getItem("geomesh_places")||"[]");
+
+ places.push({
+  name:name,
+  lat:currentLat,
+  lng:currentLng
+ });
+
+ localStorage.setItem("geomesh_places",JSON.stringify(places));
+
+ document.getElementById("placeName").value="";
+ renderPlaces();
+ alert("تم حفظ الموقع بنجاح.");
 }
 
-function formatNumber(value) {
-  return Number.isFinite(value) ? value.toFixed(2) : "--";
+function renderPlaces(){
+ const container=document.getElementById("savedPlaces");
+ const places=JSON.parse(localStorage.getItem("geomesh_places")||"[]");
+
+ if(!places.length){
+  container.textContent="لا توجد مواقع محفوظة.";
+  return;
+ }
+
+ container.innerHTML="";
+
+ places.forEach((place,index)=>{
+  const div=document.createElement("div");
+  div.className="saved";
+
+  const title=document.createElement("strong");
+  title.textContent=place.name;
+
+  const coordinates=document.createElement("p");
+  coordinates.textContent=
+   place.lat.toFixed(6)+", "+place.lng.toFixed(6);
+
+  const view=document.createElement("button");
+  view.textContent="عرض على الخريطة";
+  view.onclick=()=>window.open(
+   "https://www.google.com/maps?q="+place.lat+","+place.lng,
+   "_blank"
+  );
+
+  const del=document.createElement("button");
+  del.className="secondary";
+  del.textContent="حذف الموقع";
+  del.onclick=()=>{
+   if(confirm("هل تريد حذف هذا الموقع؟")){
+    places.splice(index,1);
+    localStorage.setItem("geomesh_places",JSON.stringify(places));
+    renderPlaces();
+   }
+  };
+
+  div.append(title,coordinates,view,del);
+  container.appendChild(div);
+ });
 }
 
-function motionHandler(event) {
-  if (!running) return;
+function showMap(){
+ const map=document.getElementById("map");
+ map.innerHTML="";
 
-  motionCount++;
-  lastMotion = Date.now();
+ const link=document.createElement("a");
+ link.href="https://www.google.com/maps?q="+currentLat+","+currentLng;
+ link.target="_blank";
+ link.textContent="افتح الخريطة لمشاهدة موقعك الحالي";
 
-  $("motionCount").textContent = motionCount;
+ link.style.display="block";
+ link.style.textAlign="center";
+ link.style.padding="120px 10px";
 
-  const a = event.accelerationIncludingGravity ||
-            event.acceleration;
-
-  if (a) {
-    $("x").textContent = formatNumber(a.x);
-    $("y").textContent = formatNumber(a.y);
-    $("z").textContent = formatNumber(a.z);
-  }
-
-  const r = event.rotationRate;
-
-  if (r) {
-    const vals = [r.alpha, r.beta, r.gamma]
-      .filter(Number.isFinite);
-
-    $("rotation").textContent =
-      vals.length ? vals.map(v => v.toFixed(1)).join(" / ") : "--";
-  }
-
-  updateResult();
+ map.appendChild(link);
 }
 
-function orientationHandler(event) {
-  if (!running) return;
-
-  orientationCount++;
-  lastOrientation = Date.now();
-
-  $("orientationCount").textContent = orientationCount;
-  updateResult();
+function openMap(){
+ if(currentLat===null){
+  alert("حدد موقعك أولاً.");
+  return;
+ }
+ window.open(
+  "https://www.google.com/maps?q="+currentLat+","+currentLng,
+  "_blank"
+ );
 }
 
-function updateResult() {
-  $("result").textContent = motionCount > 0
-    ? "نجاح: وصلت بيانات الحركة فعلياً."
-    : "في انتظار بيانات الحركة.";
-
-  $("result").className = "status " +
-    (motionCount > 0 ? "good" : "bad");
-
-  $("diagnostic").innerHTML =
-    "Motion: " + motionCount +
-    "<br>Orientation: " + orientationCount +
-    "<br>آخر حركة: " +
-    (lastMotion ? new Date(lastMotion).toLocaleTimeString() : "لا يوجد") +
-    "<br>آخر اتجاه: " +
-    (lastOrientation ? new Date(lastOrientation).toLocaleTimeString() : "لا يوجد");
-}
-
-function clearDiagnosticTimer() {
-  if (diagnosticTimer !== null) {
-    clearTimeout(diagnosticTimer);
-    diagnosticTimer = null;
-  }
-}
-
-async function startTest() {
-  if (running) return;
-
-  if (!secureCheck()) {
-    showStatus("يلزم فتح الصفحة عبر HTTPS.", false);
-    return;
-  }
-
-  if (!("DeviceMotionEvent" in window)) {
-    showStatus("المتصفح لا يدعم مستشعر الحركة.", false);
-    return;
-  }
-
-  showStatus("جاري فحص الأذونات...", false);
-
-  try {
-    if (typeof DeviceMotionEvent.requestPermission === "function") {
-      const permission =
-        await DeviceMotionEvent.requestPermission();
-
-      if (permission !== "granted") {
-        showStatus("لم يتم منح إذن الحركة.", false);
-        return;
-      }
-    }
-
-    if (typeof DeviceOrientationEvent?.requestPermission === "function") {
-      const permission =
-        await DeviceOrientationEvent.requestPermission();
-
-      if (permission !== "granted") {
-        showStatus("إذن الاتجاه غير متاح؛ سنواصل فحص الحركة.", false);
-      }
-    }
-
-    motionCount = 0;
-    orientationCount = 0;
-    lastMotion = 0;
-    lastOrientation = 0;
-
-    $("motionCount").textContent = "0";
-    $("orientationCount").textContent = "0";
-    $("x").textContent = "--";
-    $("y").textContent = "--";
-    $("z").textContent = "--";
-    $("rotation").textContent = "--";
-
-    running = true;
-
-    window.addEventListener("devicemotion", motionHandler);
-    window.addEventListener("deviceorientation", orientationHandler);
-
-    $("start").disabled = true;
-    $("stop").disabled = false;
-
-    showStatus("تم تفعيل الاستماع إلى المستشعرات.", true);
-
-    $("result").textContent =
-      "حرّك الهاتف برفق وانتظر وصول البيانات.";
-
-    diagnosticTimer = setTimeout(() => {
-      if (!running) return;
-
-      if (motionCount === 0) {
-        $("result").textContent =
-          "لم تصل بيانات حركة خلال 10 ثوانٍ. افحص إعدادات المستشعرات.";
-        $("result").className = "status bad";
-      } else {
-        $("result").textContent =
-          "نجاح: المستشعر يرسل بيانات الحركة.";
-        $("result").className = "status good";
-      }
-    }, 10000);
-
-  } catch (error) {
-    running = false;
-    showStatus("تعذر تفعيل المستشعر: " + error.message, false);
-    $("start").disabled = false;
-    $("stop").disabled = true;
-  }
-}
-
-function stopTest() {
-  running = false;
-  clearDiagnosticTimer();
-
-  window.removeEventListener("devicemotion", motionHandler);
-  window.removeEventListener("deviceorientation", orientationHandler);
-
-  $("start").disabled = false;
-  $("stop").disabled = true;
-
-  if (motionCount > 0) {
-    $("result").textContent =
-      "نجح الاختبار: " + motionCount + " حدث حركة.";
-    $("result").className = "status good";
-    showStatus("انتهى الاختبار بنجاح.", true);
-  } else {
-    $("result").textContent = "لم تصل بيانات حركة.";
-    $("result").className = "status bad";
-    showStatus("انتهى الاختبار دون بيانات حركة.", false);
-  }
-}
-
-function resetTest() {
-  if (running) stopTest();
-
-  clearDiagnosticTimer();
-
-  motionCount = 0;
-  orientationCount = 0;
-  lastMotion = 0;
-  lastOrientation = 0;
-
-  $("motionCount").textContent = "0";
-  $("orientationCount").textContent = "0";
-  $("x").textContent = "--";
-  $("y").textContent = "--";
-  $("z").textContent = "--";
-  $("rotation").textContent = "--";
-
-  $("result").textContent = "تمت إعادة ضبط الاختبار.";
-  $("result").className = "status";
-  $("diagnostic").textContent = "لم تصل بيانات حتى الآن.";
-
-  showStatus("جاهز لاختبار جديد.", true);
-}
-
-$("start").addEventListener("click", startTest);
-$("stop").addEventListener("click", stopTest);
-$("reset").addEventListener("click", resetTest);
-
-environment();
+renderPlaces();
 </script>
-<script>
-if ("serviceWorker" in navigator) {
-  window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js")
-      .then(() => console.log("Offline mode registered"))
-      .catch(error => console.error("Offline error:", error));
-  });
-}
-</script>
+
 </body>
 </html>
-
