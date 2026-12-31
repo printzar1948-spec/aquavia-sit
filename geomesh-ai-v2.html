@@ -180,7 +180,21 @@ if("serviceWorker" in navigator){
   });
  });
 }
-
+if("serviceWorker" in navigator){
+ window.addEventListener("load",()=>{
+  navigator.serviceWorker.register(
+   "/aquavia-sit/service-worker.js"
+  )
+  .then(()=>{
+   $("offline").textContent=
+   "تم تسجيل نظام التشغيل دون إنترنت";
+  })
+  .catch(()=>{
+   $("offline").textContent=
+   "تعذر تسجيل التخزين دون إنترنت";
+  });
+ });
+}
 // حساب المسافة
 
 function distance(a,b,c,d){
