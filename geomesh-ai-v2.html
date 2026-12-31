@@ -5,7 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#10251d">
-<title>GeoMesh AI 1.2</title>
+<title>GeoMesh AI 1.3</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;padding:16px;background:#10251d;color:white;font-family:Arial}
@@ -16,15 +16,16 @@ h3{color:#a8e9bf}
 button{width:100%;padding:14px;margin:7px 0;border:0;border-radius:10px;background:#75c995;color:#10251d;font-size:16px;font-weight:bold}
 input{width:100%;padding:12px;border-radius:8px;border:0;font-size:16px}
 .item{background:#294638;padding:12px;margin:8px 0;border-radius:9px;overflow-wrap:anywhere}
-.arrow{font-size:65px;text-align:center;color:#8de0ad;transition:transform .3s}
+.arrow{font-size:65px;text-align:center;color:#8de0ad;transition:transform .25s}
 .small{color:#b9d2c3;font-size:13px}
 .result{font-size:18px;line-height:1.8}
+.compassStatus{color:#8de0ad;font-weight:bold}
 </style>
 </head>
 <body>
 
-<h2>GeoMesh AI 1.2</h2>
-<p style="text-align:center">نظام الملاحة الجغرافي الذكي</p>
+<h2>GeoMesh AI 1.3</h2>
+<p style="text-align:center">نظام الملاحة الجغرافي الذكي – البوصلة الحية</p>
 
 <div class="panel">
 <h3>حالة الاتصال</h3>
@@ -49,13 +50,20 @@ input{width:100%;padding:12px;border-radius:8px;border:0;font-size:16px}
 </div>
 
 <div class="panel">
-<h3>🧭 نتيجة الملاحة</h3>
+<h3>🧭 الملاحة والبوصلة الذكية</h3>
 <p class="result" id="destination">الوجهة: أبراج الديوان</p>
 <p class="result" id="homeDistance">المسافة: بانتظار GPS</p>
-<p class="result" id="homeDirection">الاتجاه: —</p>
+<p class="result" id="homeDirection">اتجاه المنزل: —</p>
+
+<button onclick="startCompass()">تشغيل البوصلة الحية</button>
+
+<p class="compassStatus" id="compassStatus">البوصلة لم تبدأ بعد</p>
+<p id="headingText">اتجاه الهاتف: —</p>
+
 <div class="arrow" id="homeArrow">↑</div>
+
 <p class="small" style="text-align:center">
-السهم يشير إلى اتجاه المنزل من الشمال الجغرافي.
+أدر الهاتف ببطء. يفترض أن يتغير اتجاه السهم ليشير نحو المنزل.
 </p>
 </div>
 
@@ -84,6 +92,13 @@ const HOME={
 
 let currentLat=null;
 let currentLon=null;
+let compassHeading=null;
+let compassStarted=false;
+let compassSource="";
+
+function normalize(a){
+ return (a%360+360)%360;
+}
 
 function updateNetwork(){
  document.getElementById("network").textContent=
@@ -120,13 +135,13 @@ function bearing(lat1,lon1,lat2,lon2){
  const y=Math.sin(rad(lon2-lon1))*Math.cos(rad(lat2));
  const x=Math.cos(rad(lat1))*Math.sin(rad(lat2))-
  Math.sin(rad(lat1))*Math.cos(rad(lat2))*Math.cos(rad(lon2-lon1));
- return (deg(Math.atan2(y,x))+360)%360;
+ return normalize(deg(Math.atan2(y,x)));
 }
 
 function directionName(angle){
  const d=["الشمال","الشمال الشرقي","الشرق","الجنوب الشرقي",
  "الجنوب","الجنوب الغربي","الغرب","الشمال الغربي"];
- return d[Math.round(angle/45)%8];
+ return d[Math.round(normalize(angle)/45)%8];
 }
 
 function updateNavigation(){
@@ -143,10 +158,17 @@ function updateNavigation(){
  (d>=1000?(d/1000).toFixed(2)+" كم":d.toFixed(0)+" متر");
 
  document.getElementById("homeDirection").textContent=
- "الاتجاه: "+directionName(b)+" ("+b.toFixed(1)+"°)";
+ "اتجاه المنزل من الشمال: "+directionName(b)+
+ " ("+b.toFixed(1)+"°)";
 
- document.getElementById("homeArrow").style.transform=
- "rotate("+b+"deg)";
+ const arrow=document.getElementById("homeArrow");
+
+ if(compassHeading!==null){
+  const relative=normalize(b-compassHeading);
+  arrow.style.transform="rotate("+relative+"deg)";
+ }else{
+  arrow.style.transform="rotate("+b+"deg)";
+ }
 }
 
 function navigateHome(){
@@ -188,6 +210,72 @@ function getLocation(){
   },
   {enableHighAccuracy:true,timeout:25000,maximumAge:0}
  );
+}
+
+function handleOrientation(event,absoluteEvent){
+ let heading=null;
+ let source="";
+
+ if(typeof event.webkitCompassHeading==="number"){
+  heading=event.webkitCompassHeading;
+  source="قراءة البوصلة";
+ }else if(typeof event.alpha==="number"){
+  heading=normalize(360-event.alpha);
+  if(absoluteEvent || event.absolute===true){
+   source="بوصلة الهاتف";
+  }else{
+   source="قراءة اتجاه غير مطلقة";
+  }
+ }
+
+ if(heading===null)return;
+
+ compassHeading=normalize(heading);
+ compassSource=source;
+
+ document.getElementById("compassStatus").textContent=
+ "حالة البوصلة: "+source;
+
+ document.getElementById("headingText").textContent=
+ "اتجاه الهاتف: "+compassHeading.toFixed(1)+"°";
+
+ updateNavigation();
+}
+
+async function startCompass(){
+ if(compassStarted)return;
+
+ if(!window.DeviceOrientationEvent){
+  document.getElementById("compassStatus").textContent=
+  "هذا الجهاز لا يدعم مستشعر الاتجاه";
+  return;
+ }
+
+ try{
+  if(typeof DeviceOrientationEvent.requestPermission==="function"){
+   const permission=await DeviceOrientationEvent.requestPermission();
+   if(permission!=="granted"){
+    document.getElementById("compassStatus").textContent=
+    "لم تتم الموافقة على إذن البوصلة";
+    return;
+   }
+  }
+
+  window.addEventListener("deviceorientationabsolute",
+   e=>handleOrientation(e,true),true);
+
+  window.addEventListener("deviceorientation",
+   e=>handleOrientation(e,false),true);
+
+  compassStarted=true;
+
+  document.getElementById("compassStatus").textContent=
+  "جارٍ انتظار قراءة مستشعر البوصلة...";
+
+ }catch(error){
+  document.getElementById("compassStatus").textContent=
+  "تعذر تشغيل البوصلة. تحقق من أذونات المستشعر.";
+ }
 }
 
 function getSaved(){
