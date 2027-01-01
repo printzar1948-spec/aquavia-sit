@@ -135,21 +135,85 @@ function initMap(){
 }
 initMap();
 
+let gpsBusy = false;
+
 function locateMe(){
- if(!navigator.geolocation){setText("gpsState","هذا المتصفح لا يدعم GPS");return}
- setText("gpsState","جارٍ تحديد الموقع...");
- navigator.geolocation.getCurrentPosition(pos=>{
-  current={lat:pos.coords.latitude,lon:pos.coords.longitude};
-  setText("gpsState","تم تحديد الموقع");
-  setText("coords",current.lat.toFixed(6)+", "+current.lon.toFixed(6));
-  setText("accuracy",Math.round(pos.coords.accuracy)+" متر");
-  setText("updated",new Date().toLocaleTimeString("ar"));
-  updateNavigation();
-  if(map){if(meMarker)meMarker.setLatLng([current.lat,current.lon]);else meMarker=L.marker([current.lat,current.lon]).addTo(map).bindPopup("موقعي الحالي");}
- },err=>{
-  const msgs={1:"تم رفض إذن الموقع. اسمح للموقع من إعدادات Chrome.",2:"تعذر الحصول على إشارة الموقع. جرّب قرب نافذة أو في الخارج.",3:"انتهت مهلة تحديد الموقع. حاول مجدداً."};
-  setText("gpsState",msgs[err.code]||"تعذر تحديد الموقع");
- },{enableHighAccuracy:true,timeout:25000,maximumAge:0});
+ if(!navigator.geolocation){
+  setText("gpsState","هذا المتصفح لا يدعم تحديد الموقع");
+  return;
+ }
+
+ if(gpsBusy){
+  setText("gpsState","جارٍ البحث عن أفضل موقع...");
+  return;
+ }
+
+ gpsBusy = true;
+ setText("gpsState","جارٍ البحث عن موقعك...");
+
+ let attempt = 0;
+ const maxAttempts = 3;
+
+ function tryGPS(){
+
+  attempt++;
+
+  setText("gpsState","محاولة تحديد الموقع "+attempt+" من "+maxAttempts);
+
+  navigator.geolocation.getCurrentPosition(pos=>{
+
+   current={
+    lat:pos.coords.latitude,
+    lon:pos.coords.longitude
+   };
+
+   setText("gpsState","تم تحديد الموقع بنجاح");
+   setText("coords",
+    current.lat.toFixed(6)+", "+current.lon.toFixed(6));
+
+   setText("accuracy",
+    Math.round(pos.coords.accuracy)+" متر");
+
+   setText("updated",new Date().toLocaleTimeString("ar"));
+
+   updateNavigation();
+
+   if(map){
+    if(meMarker){
+     meMarker.setLatLng([current.lat,current.lon]);
+    }else{
+     meMarker=L.marker([current.lat,current.lon])
+      .addTo(map).bindPopup("موقعي الحالي");
+    }
+   }
+
+   gpsBusy=false;
+
+  },err=>{
+
+   if(err.code===1){
+    setText("gpsState","تم رفض الإذن. اسمح للموقع من إعدادات Chrome.");
+    gpsBusy=false;
+    return;
+   }
+
+   if(attempt<maxAttempts){
+    setText("gpsState","تعذر التحديد، إعادة المحاولة تلقائياً...");
+    setTimeout(tryGPS,1500);
+   }else{
+    setText("gpsState","تعذر تحديد الموقع بعد 3 محاولات. حاول في مكان مفتوح.");
+    gpsBusy=false;
+   }
+
+  },{
+   enableHighAccuracy:true,
+   timeout:15000,
+   maximumAge:0
+  });
+
+ }
+
+ tryGPS();
 }
 function showMyLocation(){if(!current){locateMe();return}if(map)map.setView([current.lat,current.lon],17)}
 function showHome(){if(map){map.setView([HOME.lat,HOME.lon],17);homeMarker.openPopup()}}
