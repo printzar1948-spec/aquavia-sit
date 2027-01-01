@@ -1,1 +1,285 @@
 
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#10251d">
+<meta name="description" content="GeoMesh AI 3.0 - نظام ملاحة جغرافي ذكي">
+<title>GeoMesh AI 3.0</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:14px;background:#10251d;color:#f4f7f4;font-family:Arial,sans-serif}
+h1{text-align:center;color:#a8e6c1;font-size:25px;margin:8px 0}
+.sub{text-align:center;color:#c2d4c9;margin:0 0 16px;font-size:14px}
+.card{background:#1b3429;border:1px solid #355443;border-radius:15px;padding:14px;margin:12px 0}
+h2{font-size:18px;color:#a8e6c1;margin:0 0 12px}
+.status{padding:9px;border-radius:9px;background:#263e32;margin:7px 0;font-size:14px}
+button{border:0;border-radius:10px;padding:12px 14px;margin:5px 2px;background:#a8e6c1;color:#10251d;font-weight:bold;font-size:15px}
+button.secondary{background:#365847;color:white}
+button.danger{background:#8b4141;color:white}
+button:disabled{opacity:.5}
+.value{color:#fff;font-weight:bold;direction:ltr;display:inline-block}
+#map{height:280px;border-radius:12px;background:#d8e0d9}
+.compassWrap{display:flex;justify-content:center;align-items:center;margin:12px}
+.compass{width:180px;height:180px;border:5px solid #8cc9a6;border-radius:50%;position:relative;background:radial-gradient(circle,#294838,#14291f)}
+.compass:before{content:"N";position:absolute;top:7px;left:calc(50% - 6px);color:#fff;font-weight:bold}
+.arrow{position:absolute;left:50%;top:50%;font-size:65px;color:#a8e6c1;transform:translate(-50%,-50%) rotate(0deg);transform-origin:center}
+.small{font-size:12px;color:#c3d1c8}
+input{width:100%;padding:11px;border-radius:9px;border:1px solid #547362;background:#10251d;color:white;font-size:15px;margin:5px 0}
+.saved{border-top:1px solid #42614f;padding:10px 0}
+a{color:#a8e6c1}
+footer{text-align:center;color:#9bb5a5;font-size:12px;padding:14px}
+</style>
+</head>
+<body>
+<h1>GeoMesh AI 3.0</h1>
+<p class="sub">نظام الملاحة الجغرافي الذكي — GPS — البوصلة — عجمان</p>
+
+<section class="card">
+<h2>🌐 حالة الاتصال</h2>
+<div class="status" id="net">جارٍ فحص الاتصال...</div>
+<div class="status" id="storage">فحص التخزين المحلي...</div>
+</section>
+
+<section class="card">
+<h2>📍 موقعي الحالي</h2>
+<div class="status">الحالة: <span id="gpsState">لم يتم تحديد الموقع</span></div>
+<div class="status">الإحداثيات: <span class="value" id="coords">—</span></div>
+<div class="status">دقة GPS: <span class="value" id="accuracy">—</span></div>
+<div class="status">آخر تحديث: <span id="updated">—</span></div>
+<button onclick="locateMe()">تحديد موقعي بدقة</button>
+<button class="secondary" onclick="showMyLocation()">عرض موقعي على الخريطة</button>
+</section>
+
+<section class="card">
+<h2>🏠 منزلي الرئيسي</h2>
+<strong>أبراج الديوان</strong>
+<div class="status"><span class="value" id="homeCoords">25.416453, 55.442175</span></div>
+<button onclick="navigateHome()">🧭 الملاحة إلى المنزل</button>
+</section>
+
+<section class="card">
+<h2>🗺️ الخريطة</h2>
+<div id="map"></div>
+<p class="small" id="mapState">الخريطة تحتاج الإنترنت لتحميل بياناتها لأول مرة. يمكن أن تظهر البيانات المخزنة مؤقتاً عند انقطاع الاتصال.</p>
+<button class="secondary" onclick="showHome()">عرض المنزل على الخريطة</button>
+<button class="secondary" onclick="showMyLocation()">عرض موقعي على الخريطة</button>
+</section>
+
+<section class="card">
+<h2>🧭 البوصلة الحية</h2>
+<div>الوجهة: أبراج الديوان</div>
+<div class="status">المسافة: <span class="value" id="distance">بانتظار GPS</span></div>
+<div class="status">اتجاه المنزل: <span class="value" id="bearing">—</span></div>
+<div class="compassWrap"><div class="compass"><div class="arrow" id="arrow">↑</div></div></div>
+<div class="status">اتجاه الهاتف: <span class="value" id="heading">—</span></div>
+<div class="status">حالة البوصلة: <span id="compassState">متوقفة</span></div>
+<button onclick="startCompass()">▶ تشغيل البوصلة</button>
+</section>
+
+<section class="card">
+<h2>💾 حفظ موقع جديد</h2>
+<input id="placeName" placeholder="اسم الموقع (اختياري)">
+<button onclick="saveLocation()">حفظ الموقع الحالي</button>
+<div id="saveMessage" class="small"></div>
+</section>
+
+<section class="card">
+<h2>⭐ المواقع المحفوظة</h2>
+<div id="savedList"></div>
+<button class="secondary" onclick="exportLocations()">تصدير المواقع المحفوظة</button>
+<button class="danger" onclick="clearLocations()">حذف جميع المواقع</button>
+</section>
+
+<section class="card">
+<h2>🌍 روابط الملاحة</h2>
+<a id="googleLink" href="https://www.google.com/maps?q=25.416453,55.442175" target="_blank" rel="noopener">فتح المنزل في Google Maps</a>
+</section>
+<footer>GeoMesh AI 3.0 · نسخة اختبارية مستقلة</footer>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+"use strict";
+const HOME={name:"أبراج الديوان",lat:25.416453,lon:55.442175};
+const KEY="geomesh_ai_3_saved_v3";
+let current=null, map=null, meMarker=null, homeMarker=null, compassHeading=null, watchId=null;
+
+function $(id){return document.getElementById(id)}
+function setText(id,value){$(id).textContent=value}
+function rad(x){return x*Math.PI/180}
+function deg(x){return (x*180/Math.PI+360)%360}
+function distanceBearing(a,b){
+ const R=6371000,dLat=rad(b.lat-a.lat),dLon=rad(b.lon-a.lon);
+ const p1=rad(a.lat),p2=rad(b.lat);
+ const h=Math.sin(dLat/2)**2+Math.cos(p1)*Math.cos(p2)*Math.sin(dLon/2)**2;
+ const d=2*R*Math.atan2(Math.sqrt(h),Math.sqrt(1-h));
+ const y=Math.sin(dLon)*Math.cos(p2);
+ const x=Math.cos(p1)*Math.sin(p2)-Math.sin(p1)*Math.cos(p2)*Math.cos(dLon);
+ return {distance:d,bearing:deg(Math.atan2(y,x))};
+}
+function updateNetwork(){
+ setText("net",navigator.onLine?"متصل بالإنترنت":"غير متصل بالإنترنت");
+}
+window.addEventListener("online",updateNetwork);
+window.addEventListener("offline",updateNetwork);
+updateNetwork();
+try{localStorage.setItem("geomesh_test","ok");setText("storage","تم تسجيل خدمة التخزين المحلي")}catch(e){setText("storage","تعذر الوصول إلى التخزين المحلي")}
+
+function initMap(){
+ if(!window.L){setText("mapState","مكتبة الخريطة غير متاحة حالياً؛ GPS والبوصلة يمكن أن يعملا بصورة مستقلة.");return}
+ map=L.map("map").setView([HOME.lat,HOME.lon],16);
+ L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+ homeMarker=L.marker([HOME.lat,HOME.lon]).addTo(map).bindPopup("🏠 أبراج الديوان – المنزل");
+ map.on("load",()=>setText("mapState","تم تحميل الخريطة. بيانات البلاطات تعتمد على الإنترنت أو التخزين المؤقت."));
+}
+initMap();
+
+let gpsBusy = false;
+
+function locateMe(){
+ if(!navigator.geolocation){
+  setText("gpsState","هذا المتصفح لا يدعم تحديد الموقع");
+  return;
+ }
+
+ if(gpsBusy){
+  setText("gpsState","جارٍ البحث عن أفضل موقع...");
+  return;
+ }
+
+ gpsBusy = true;
+ setText("gpsState","جارٍ البحث عن موقعك...");
+
+ let attempt = 0;
+ const maxAttempts = 3;
+
+ function tryGPS(){
+
+  attempt++;
+
+  setText("gpsState","محاولة تحديد الموقع "+attempt+" من "+maxAttempts);
+
+  navigator.geolocation.getCurrentPosition(pos=>{
+
+   current={
+    lat:pos.coords.latitude,
+    lon:pos.coords.longitude
+   };
+
+   setText("gpsState","تم تحديد الموقع بنجاح");
+   setText("coords",
+    current.lat.toFixed(6)+", "+current.lon.toFixed(6));
+
+   setText("accuracy",
+    Math.round(pos.coords.accuracy)+" متر");
+
+   setText("updated",new Date().toLocaleTimeString("ar"));
+
+   updateNavigation();
+
+   if(map){
+    if(meMarker){
+     meMarker.setLatLng([current.lat,current.lon]);
+    }else{
+     meMarker=L.marker([current.lat,current.lon])
+      .addTo(map).bindPopup("موقعي الحالي");
+    }
+   }
+
+   gpsBusy=false;
+
+  },err=>{
+
+   if(err.code===1){
+    setText("gpsState","تم رفض الإذن. اسمح للموقع من إعدادات Chrome.");
+    gpsBusy=false;
+    return;
+   }
+
+   if(attempt<maxAttempts){
+    setText("gpsState","تعذر التحديد، إعادة المحاولة تلقائياً...");
+    setTimeout(tryGPS,1500);
+   }else{
+    setText("gpsState","تعذر تحديد الموقع بعد 3 محاولات. حاول في مكان مفتوح.");
+    gpsBusy=false;
+   }
+
+  },{
+   enableHighAccuracy:true,
+   timeout:15000,
+   maximumAge:0
+  });
+
+ }
+
+ tryGPS();
+}
+function showMyLocation(){if(!current){locateMe();return}if(map)map.setView([current.lat,current.lon],17)}
+function showHome(){if(map){map.setView([HOME.lat,HOME.lon],17);homeMarker.openPopup()}}
+function navigateHome(){if(!current){locateMe();setText("distance","بانتظار GPS");return}updateNavigation();showHome()}
+function updateNavigation(){
+ if(!current)return;
+ const r=distanceBearing(current,HOME);
+ setText("distance",r.distance<1000?Math.round(r.distance)+" متر":(r.distance/1000).toFixed(2)+" كم");
+ setText("bearing",Math.round(r.bearing)+"°");
+ rotateArrow(r.bearing);
+}
+function rotateArrow(b){const h=compassHeading===null?0:compassHeading;$("arrow").style.transform="translate(-50%,-50%) rotate("+(b-h)+"deg)"}
+async function startCompass(){
+ try{
+  if(typeof DeviceOrientationEvent==="undefined"){setText("compassState","مستشعر الاتجاه غير مدعوم");return}
+  if(typeof DeviceOrientationEvent.requestPermission==="function"){
+   const permission=await DeviceOrientationEvent.requestPermission();
+   if(permission!=="granted"){setText("compassState","لم يتم منح إذن البوصلة");return}
+  }
+  window.addEventListener("deviceorientationabsolute",orientationHandler,true);
+  window.addEventListener("deviceorientation",orientationHandler,true);
+  setText("compassState","تعمل — حرّك الهاتف ببطء");
+ }catch(e){setText("compassState","تعذر تشغيل البوصلة: "+e.message)}
+}
+function orientationHandler(e){
+ let h=null;
+ if(typeof e.webkitCompassHeading==="number")h=e.webkitCompassHeading;
+ else if(e.absolute===true&&typeof e.alpha==="number")h=(360-e.alpha)%360;
+ if(h===null)return;
+ compassHeading=h;
+ setText("heading",Math.round(h)+"°");
+ if(current){const r=distanceBearing(current,HOME);rotateArrow(r.bearing)}
+}
+
+function getSaved(){try{return JSON.parse(localStorage.getItem(KEY)||"[]")}catch(e){return []}}
+function putSaved(a){localStorage.setItem(KEY,JSON.stringify(a));renderSaved()}
+function saveLocation(){
+ if(!current){setText("saveMessage","حدد موقعك أولاً.");locateMe();return}
+ const name=$("placeName").value.trim()||"موقع محفوظ";
+ const a=getSaved();a.push({name,lat:current.lat,lon:current.lon});
+ try{putSaved(a);setText("saveMessage","تم حفظ الموقع على الهاتف.");$("placeName").value=""}catch(e){setText("saveMessage","تعذر الحفظ في الهاتف.")}
+}
+function renderSaved(){
+ const a=getSaved(),root=$("savedList");root.innerHTML="";
+ const home=document.createElement("div");home.className="saved";
+ home.innerHTML="<strong>🏠 "+HOME.name+"</strong><br><span class='small'>"+HOME.lat+", "+HOME.lon+"</span><br>";
+ const hb=document.createElement("button");hb.className="secondary";hb.textContent="عرض على الخريطة";hb.onclick=showHome;home.appendChild(hb);root.appendChild(home);
+ a.forEach((p,i)=>{
+  const d=document.createElement("div");d.className="saved";
+  const name=document.createElement("strong");name.textContent=p.name;d.appendChild(name);
+  const coords=document.createElement("div");coords.className="small";coords.textContent=p.lat.toFixed(6)+", "+p.lon.toFixed(6);d.appendChild(coords);
+  const show=document.createElement("button");show.className="secondary";show.textContent="عرض على الخريطة";show.onclick=()=>{if(map){map.setView([p.lat,p.lon],17);L.marker([p.lat,p.lon]).addTo(map).bindPopup(p.name).openPopup()}};d.appendChild(show);
+  const del=document.createElement("button");del.className="danger";del.textContent="حذف";del.onclick=()=>{const list=getSaved();list.splice(i,1);putSaved(list)};d.appendChild(del);
+  root.appendChild(d);
+ });
+}
+function clearLocations(){if(confirm("هل تريد حذف جميع المواقع المحفوظة؟")){putSaved([])}}
+function exportLocations(){
+ const data=JSON.stringify([{...HOME},...getSaved()],null,2);
+ const blob=new Blob([data],{type:"application/json"});
+ const url=URL.createObjectURL(blob),a=document.createElement("a");
+ a.href=url;a.download="geomesh-ai-locations.json";a.click();URL.revokeObjectURL(url);
+}
+renderSaved();
+$("homeCoords").textContent=HOME.lat+", "+HOME.lon;
+</script>
+</body>
+</html>
